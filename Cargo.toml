@@ -1,0 +1,11 @@
+[package]
+name = "rv-quanttrade"
+version = "0.1.0"
+edition = "2021"
+description = "Research and paper trading engine for cryptocurrency markets"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[dependencies]

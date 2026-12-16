@@ -1,0 +1,36 @@
+name: Build and test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            binary: target/release/rv-quanttrade
+          - os: windows-latest
+            binary: target/release/rv-quanttrade.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal
+      - name: Rust tests
+        run: cargo +stable test --locked
+      - name: Collector tests
+        run: python -m unittest discover -s tools -v
+      - name: Build release
+        run: cargo +stable build --release --locked
+      - name: Smoke test (fictional data)
+        run: cargo +stable run --release --locked -- demo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rv-quanttrade-${{ matrix.os }}
+          path: ${{ matrix.binary }}
+          if-no-files-found: error
