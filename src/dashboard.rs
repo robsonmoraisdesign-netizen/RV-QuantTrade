@@ -1,0 +1,78 @@
+//! Local-only dashboard, no dependencies, no authenticated endpoints.
+use crate::{backtest::Config,data::{parse_csv,synthetic},market,research};
+use std::{io::{BufRead,BufReader,Read,Write},net::{TcpListener,TcpStream},process::Command,time::Duration};
+const HTML:&str=include_str!("dashboard.html");
+
+fn param<'a>(query:&'a str,key:&str)->Option<&'a str>{query.split('&').filter_map(|p|p.split_once('=')).find(|(k,_)|*k==key).map(|(_,v)|v)}
+fn number<T:std::str::FromStr>(query:&str,key:&str)->Result<T,String>{param(query,key).ok_or_else(||format!("Missing {key}"))?.parse().map_err(|_|format!("Invalid {key}"))}
+fn config(q:&str)->Result<Config,String>{
+    let d=Config::default();
+    let get=|k:&str,v:f64|->Result<f64,String>{if param(q,k).is_some(){number(q,k)}else{Ok(v)}};
+    let c=Config{capital:get("capital",d.capital)?,fraction:get("fraction",d.fraction)?,fee:get("fee",d.fee)?,slippage:get("slippage",d.slippage)?,min_order:get("min_order",d.min_order)?,max_drawdown:get("drawdown",d.max_drawdown)?,..d};c.validate()?;Ok(c)
+}
+fn json_string(s:&str)->String{
+    let mut t=String::from("\"");
+    for c in s.chars(){match c{'"'=>t.push_str("\\\""),'\\'=>t.push_str("\\\\"),'\n'=>t.push_str("\\n"),'\r'=>t.push_str("\\r"),'\t'=>t.push_str("\\t"), c if c.is_control()=>t.push_str(&format!("\\u{:04x}",c as u32)),c=>t.push(c)}}
+    t.push('"');t
+}
+fn respond(stream:&mut TcpStream,status:&str,kind:&str,body:&str)->std::io::Result<()> {
+    write!(stream,"HTTP/1.1 {status}\r\nContent-Type: {kind}; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n\r\n",body.len())?;
+    stream.write_all(body.as_bytes())
+}
+fn handle(stream:&mut TcpStream,port:u16)->Result<(),String>{
+    stream.set_read_timeout(Some(Duration::from_secs(15))).map_err(|e|e.to_string())?;
+    stream.set_write_timeout(Some(Duration::from_secs(15))).map_err(|e|e.to_string())?;
+    let mut buf=BufReader::new(stream);
+    let mut request=String::new();
+    buf.by_ref().take(8193).read_line(&mut request).map_err(|e|e.to_string())?;
+    if request.len()>8192{return Err("Request too large".into());}
+    let mut parts=request.split_whitespace();
+    let method=parts.next().ok_or("Missing HTTP method")?;
+    let target=parts.next().ok_or("Missing HTTP path")?;
+    let (path,q)=target.split_once('?').unwrap_or((target,""));
+    let mut length=0_usize; let mut host=String::new();let mut origin=None;
+    let mut total=request.len();
+    loop {
+        let mut line=String::new();let n=buf.by_ref().take(8193).read_line(&mut line).map_err(|e|e.to_string())?;
+        total+=n;if total>16384||n==0{return Err("Invalid HTTP headers".into());}
+        if line=="\r\n"||line=="\n"{break;}
+        if let Some((name,val))=line.split_once(':'){match name.to_ascii_lowercase().as_str(){
+            "content-length"=>length=val.trim().parse().map_err(|_|"Invalid length")?,
+            "host"=>host=val.trim().to_string(), "origin"=>origin=Some(val.trim().to_string()),
+            "transfer-encoding"=>return Err("Transfer encoding unsupported".into()),_=>{}
+        }}
+    }
+    let allowed=format!("127.0.0.1:{port}");
+    if host!=allowed || origin.as_ref().is_some_and(|v|v!=&format!("http://{allowed}")) {return Err("Only local dashboard requests allowed".into());}
+    if length>8_000_000{return Err("CSV is too large".into());}
+    let mut body=vec![0;length];buf.read_exact(&mut body).map_err(|e|e.to_string())?;
+    let stream=buf.into_inner();
+    if method=="GET"&&path=="/"{respond(stream,"200 OK","text/html",HTML).map_err(|e|e.to_string())?;return Ok(());}
+    if method!="POST"{respond(stream,"404 Not Found","text/plain","Not found").map_err(|e|e.to_string())?;return Ok(());}
+    let result=(||->Result<String,String>{
+        let cfg=config(q)?;
+        let rows=match path{
+            "/api/demo"=>synthetic(1500),
+            "/api/csv"=>parse_csv(std::str::from_utf8(&body).map_err(|_|"CSV must be UTF-8")?)?,
+            "/api/binance"=>market::download(param(q,"symbol").ok_or("Missing symbol")?,param(q,"interval").ok_or("Missing interval")?,number(q,"start")?,number(q,"end")?)?,
+            _=>return Err("Unknown endpoint".into())
+        };
+        let report=research::run(&rows,cfg)?;
+        Ok(report.json())
+    })();
+    match result{Ok(s)=>respond(stream,"200 OK","application/json",&s),Err(e)=>respond(stream,"400 Bad Request","application/json",&format!("{{\"error\":{}}}",json_string(&e)))}.map_err(|e|e.to_string())
+}
+pub fn serve(open:bool)->Result<(),String>{
+    let listener=TcpListener::bind(("127.0.0.1",0)).map_err(|e|e.to_string())?;
+    let port=listener.local_addr().map_err(|e|e.to_string())?.port();
+    let url=format!("http://127.0.0.1:{port}/");
+    println!("RV-QuantTrade 0.2 - dashboard local\n{url}\nPress Ctrl+C to stop. No real trades.");
+    if open {
+        let mut cmd=if cfg!(windows){let mut c=Command::new("cmd");c.args(["/C","start","",&url]);c}else if cfg!(target_os="macos"){let mut c=Command::new("open");c.arg(&url);c}else{let mut c=Command::new("xdg-open");c.arg(&url);c};
+        if let Err(e)=cmd.spawn(){eprintln!("Open the URL manually: {e}");}
+    }
+    for stream in listener.incoming(){match stream {Ok(mut s)=>{if let Err(e)=handle(&mut s,port){let _=respond(&mut s,"400 Bad Request","application/json",&format!("{{\"error\":{}}}",json_string(&e)));}},Err(e)=>eprintln!("Connection error: {e}")}}
+    Ok(())
+}
+#[cfg(test)]
+mod tests{use super::*;#[test]fn escapes_error(){assert_eq!(json_string("a\"b\n"),"\"a\\\"b\\n\"");}#[test]fn rejects_invalid_fraction(){assert!(config("fraction=2").is_err());}}

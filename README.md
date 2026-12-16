@@ -1,70 +1,66 @@
-# RV-QuantTrade 0.1
+# RV-QuantTrade 0.2
 
-Motor **experimental** de pesquisa quantitativa e simulação para criptoativos. O núcleo é Rust, com um coletor provisório em Python (biblioteca padrão). **Nenhuma função envia ordens, acessa contas, recebe chaves de API ou movimenta dinheiro.** Os parâmetros são exemplos de pesquisa, não recomendações.
+Motor experimental de pesquisa quantitativa e simulação de criptomoedas, com núcleo **Rust** e painel local. **Não acessa contas, não recebe chaves, não envia ordens e não movimenta dinheiro real.** Parâmetros de pesquisa não são recomendações.
 
-## O que já existe
+## Executar no Windows
 
-- Coletor público Binance Spot: OHLCV histórico e monitoramento por polling de candles fechados.
-- Validação de dados, intervalos e preços.
-- Indicadores: retornos, tendência EMA, RSI de janela, volatilidade, ATR de janela e volume relativo.
-- Regressão logística em Rust como baseline preditivo; ajuste de escala e pesos apenas no treino cronológico.
-- Backtest spot de um candle, long-only, com custos, slippage, stake proporcional ao saldo, limite de drawdown e tamanho mínimo simulado.
-- Relatório: saldo líquido, acurácia, Brier score (menor é melhor), operações, drawdown e benchmarks de caixa e negociação contínua.
-- Testes automatizados e build Windows/Linux via GitHub Actions.
+1. Em [Actions](https://github.com/robsonmoraisdesign-netizen/RV-QuantTrade/actions), abra a compilação mais recente aprovada e baixe o artefato `rv-quanttrade-windows-latest`.
+2. Extraia o ZIP e abra `rv-quanttrade.exe`. O navegador abrirá o painel local (127.0.0.1); mantenha o console aberto. Não é necessário instalar Rust ou Python para usar o executável. O modo Binance usa o curl do sistema e internet.
+3. Escolha **Binance** para consultar OHLCV públicos, **CSV** para importar um conjunto local ou **Demo** para dados fictícios.
+4. Configure capital, fração, custos e limite de drawdown; execute a pesquisa. A unidade do capital é a moeda de cotação do par (USDT para BTCUSDT), não reais.
+5. Compare resultados, veja quatro janelas de teste e exporte o JSON.
 
-## Executar
+O painel não é um serviço hospedado, não faz trading em tempo real e não tem acesso a dados privados. Fechar o console encerra o servidor local.
 
-Instale Rust estável ([rustup.rs](https://rustup.rs/)) e, para o coletor, Python 3.10+.
+## CLI
 
-```sh
-cargo test --locked
-cargo run --release --locked -- demo
+```powershell
+.\rv-quanttrade.exe --help
+.\rv-quanttrade.exe demo
+.\rv-quanttrade.exe research-demo
+.\rv-quanttrade.exe research data\btc.csv --capital 100 --fraction 0.10 --report resultado.json
+.\rv-quanttrade.exe dashboard
 ```
 
-O comando demo usa dados **ficcionais** e não mede desempenho real.
+`demo` e `backtest` preservam o modelo logístico da 0.1; `research-demo` e `research` executam a comparação walk-forward. **Demo usa exclusivamente dados fictícios.** A opção `--confidence` só se aplica ao modo legado; o walk-forward ajusta os limiares apenas na validação.
 
-### Dados públicos da Binance
+### Obter dados
+A interface usa o endpoint público Binance Spot via curl e rejeita velas ausentes, duplicadas ou incompletas. Cada pesquisa requer 600–15.000 velas em um único intervalo. O arquivo CSV tem cabeçalho `open_time,open,high,low,close,volume` (milissegundos UTC, sem milhares ou vírgulas decimais).
 
+Também é possível coletar arquivos históricos mensais oficiais com Python 3.10+ (apenas biblioteca padrão):
 ```sh
-python tools/fetch_binance.py --symbol BTCUSDT --interval 15m --start 2025-01-01 --end 2025-04-01 --output data/btc_15m.csv
-cargo run --release --locked -- backtest data/btc_15m.csv --capital 100 --fraction 0.10 --report trades.csv
+python tools/download_archive.py --symbol BTCUSDT --interval 15m --month 2025-01 --output data/btc.csv
+cargo run --release --locked -- research data/btc.csv --report resultado.json
 ```
+O script confere SHA-256 publicado pela Binance, mês completo e converte microssegundos para milissegundos quando necessário. O coletor REST Python anterior continua disponível em `tools/fetch_binance.py`. Se a rede bloquear a API, importe um CSV verificado. Nenhum dado sintético é usado como substituição silenciosa.
 
-Para acompanhar novas velas fechadas, retire o argumento `--end` e acrescente `--watch`, usando um caminho novo. O coletor consulta apenas dados públicos; falhas de rede interrompem a coleta, evitando inventar dados. O acesso pode depender da região e da rede. O coletor não é um WebSocket e não executa simulação online automaticamente.
+## Pesquisa walk-forward
+- Cinco modelos: regressão logística (probabilidade), ridge (retorno líquido estimado), Random Forest pequena, gradient boosting experimental de árvores rasas e ensemble (média de três probabilidades com filtro de retorno ridge). A implementação de boosting **não** é XGBoost.
+- Quatro blocos cronológicos de teste, ocupando a segunda metade dos dados. A janela de treino cresce; cada fold reserva um bloco anterior para validação. O resultado do teste nunca é usado para escolher limiar ou modelo desse mesmo bloco.
+- O limiar de cada estratégia e o modelo da seleção global são escolhidos pelo retorno líquido na validação, com pelo menos 10 operações, sem violar o limite de drawdown e superando caixa. Se nenhum passar, a política selecionada é caixa.
+- Compra simulada na próxima abertura e venda no fechamento da mesma vela, incluindo duas taxas e slippage adverso. Tamanho da posição proporcional ao patrimônio, ordem mínima simulada e suspensão após drawdown.
+- Comparação com caixa e estratégia que negocia todo candle, usando as mesmas proteções e custos.
+- Métricas: retorno líquido, drawdown, trades, vitórias, precisão e recall dos sinais, Brier das probabilidades quando disponíveis, fator de lucro. Fator de lucro sem perdas aparece como nulo; Brier da seleção pode ser parcial (apenas folds em que o modelo selecionado prevê probabilidade).
+- Cada ativo é avaliado em uma carteira independente; não há portfólio multiativos, execução simultânea nem prova de vantagem estatística.
 
-`--capital` é expresso na **moeda de cotação do par** (USDT para BTCUSDT, neste exemplo), não automaticamente em reais. O arquivo usa o formato `open_time,open,high,low,close,volume` (milissegundos UTC). O tamanho mínimo é uma aproximação de pesquisa, não valida filtros reais da corretora.
-
-### Configurações do simulador
-
-| Opção | Padrão experimental |
+## Parâmetros padrão experimentais
+| Parâmetro | Valor |
 |---|---:|
-| capital | 100 |
-| fraction | 0.10 |
-| fee (por lado) | 0.001 |
-| slippage (por lado) | 0.0005 |
-| min-order | 5 |
-| confidence | 0.65 |
-| max-drawdown | 0.10 |
+| Capital | 100 (moeda de cotação) |
+| Fração | 10% |
+| Taxa por lado | 0,10% |
+| Slippage por lado | 0,05% |
+| Ordem mínima | 5 |
+| Limite de drawdown | 10% |
 
-As taxas são suposições configuráveis; verifique taxas da conta/par antes de interpretar resultados.
+## Testes e limitações
+GitHub Actions compila Windows e Linux, executa testes unitários, testa o painel por HTTP e roda um workflow de pesquisa histórica em BTCUSDT e ETHUSDT para janeiro de 2025 usando os arquivos oficiais. Se a rede dos runners bloquear o download, essa etapa falhará explicitamente. Os dados históricos, taxas e execução simplificada não representam fila de ordens, preenchimentos parciais ou perdas intravela. Nenhuma estratégia é aprovada para uso com dinheiro real.
 
-## Metodologia
+Próximos passos: reforçar validação em vários meses e regimes, calibração de probabilidades, integração WebSocket, armazenamento e paper trading persistente, portfólio multiativos, filtros reais da corretora e posteriormente Testnet com revisão e aprovação separadas.
 
-O código usa os primeiros 70% das velas para treinamento e os 30% finais para avaliação, sem usar o resultado futuro nas features. O modelo tenta classificar se uma compra na abertura da vela seguinte e venda no fechamento dela teria retorno líquido positivo. Caso a probabilidade supere o limiar, o backtest calcula compra e venda simuladas com custos adversos. O capital usado é uma fração do patrimônio atualizado; reduz-se também em caso de perdas. O limite de drawdown suspende novas entradas após o fechamento de uma operação, não garante um preço de saída nem limita perdas intraperíodo. O benchmark sempre opera com a mesma fração e proteção.
+Não publique arquivos de dados locais, segredos, chaves ou credenciais neste repositório público.
 
-## Limitações e próximos passos
-
-Esta é a **versão 0.1**, não um sistema validado. O modelo não estima magnitude do ganho ou retorno esperado, as probabilidades ainda não foram calibradas, os custos são simplificados e a execução com OHLCV não representa fila de ofertas ou preenchimentos parciais. Não há stop intravela, banco de dados, interface gráfica, execução real ou WebSocket. Um único holdout não comprova robustez; resultados passados não garantem desempenho futuro.
-
-- 0.2: validação walk-forward, calibração de probabilidades e teste multiativos; armazenamento e adaptador WebSocket.
-- 0.3: paper trading persistente com livro de ofertas, filtros da corretora, falhas e reconciliação.
-- Versões seguintes: dashboard e ambiente Testnet. Qualquer execução real exigirá revisão e aprovação separadas.
-
-## Segurança
-
-Repositório público: não adicione credenciais, dados pessoais nem arquivos locais. Não há razão para criar API keys nesta versão. Não é consultoria de investimento; criptoativos envolvem risco de perda parcial ou total.
-
-## Referência técnica
-
-- [Binance Spot API](https://developers.binance.com/en/docs/products/spot/rest-api)
-- [Binance public historical data](https://github.com/binance/binance-public-data)
+## Referências
+- [Binance Spot REST API](https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md)
+- [Binance Market Data Only](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/market_data_only.md)
+- [Binance Public Data](https://github.com/binance/binance-public-data)

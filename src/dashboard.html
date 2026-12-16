@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RV QuantTrade | Pesquisa</title>
+<style>
+:root{color-scheme:dark;--bg:#11151d;--panel:#191f29;--border:#303949;--text:#edf1f7;--muted:#9caabd;--accent:#64d8be;--blue:#76a7ff;--red:#ff9494}*{box-sizing:border-box}body{margin:0;color:var(--text);background:var(--bg);font-family:Inter,Segoe UI,Arial,sans-serif;font-size:14px}button,input,select{font:inherit}header{height:68px;padding:0 28px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);background:#151a23}header strong{font-size:21px;letter-spacing:-.7px}header small{color:var(--muted);margin-left:10px}.status{display:flex;gap:8px;align-items:center;color:var(--accent);font-size:12px}.dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}main{max-width:1500px;margin:auto;display:grid;grid-template-columns:305px minmax(0,1fr);gap:20px;padding:24px}.box{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px}aside{align-self:start;display:grid;gap:14px}h1{font-size:26px;margin:0 0 4px;letter-spacing:-.8px}h2{font-size:16px;margin:0 0 16px}p{line-height:1.5;color:var(--muted);margin:8px 0}label{display:block;color:#c2cbd8;font-size:12px;margin-bottom:6px}input,select{width:100%;border:1px solid var(--border);border-radius:7px;background:#121720;color:var(--text);height:38px;padding:8px 10px;min-width:0}input[type=file]{height:auto;font-size:11px;padding:8px}.formrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.field{margin-bottom:12px}button{background:#24313d;color:var(--text);border:1px solid #445365;border-radius:7px;padding:10px 13px;font-weight:600;cursor:pointer}button:hover{background:#344758}button.primary{background:var(--accent);border-color:var(--accent);color:#10211f}button:disabled{opacity:.45;cursor:not-allowed}button.full{width:100%;margin-top:7px}.switch{display:flex;gap:6px;margin-bottom:15px}.switch button{flex:1;padding:9px 6px;font-size:12px}.switch button.active{background:#243c3b;border-color:var(--accent);color:var(--accent)}.main{display:grid;gap:16px;align-content:start;min-width:0}.top{display:flex;align-items:center;justify-content:space-between;gap:12px}.metricgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.metric{min-height:100px}.metric span{font-size:12px;color:var(--muted);display:block}.metric strong{display:block;font-size:24px;margin-top:14px;font-weight:650;letter-spacing:-.8px;white-space:nowrap}.good{color:var(--accent)}.bad{color:var(--red)}.muted{color:var(--muted)}.chartbox{min-height:280px}canvas{width:100%;height:220px;display:block}.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted);margin-top:10px}.legend i{width:11px;height:3px;display:inline-block;margin-right:5px;vertical-align:middle}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:11px 8px;border-bottom:1px solid #2a3443;font-size:12px}th{color:var(--muted);font-weight:500}th:first-child,td:first-child{text-align:left}tr.selected{background:#20302e}td:first-child{font-weight:600}.folds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.fold{padding:13px;border:1px solid var(--border);border-radius:8px;background:#151a23}.fold b{display:block;margin:7px 0;color:var(--accent)}.fold small{display:block;color:var(--muted);line-height:1.6}.notice{border-left:3px solid #d8ac65;background:#25251f;padding:12px 14px;border-radius:5px;color:#d9c7a6;font-size:12px;line-height:1.5}.empty{color:var(--muted);text-align:center;padding:35px 10px}.hidden{display:none!important}#message{overflow-wrap:anywhere;line-height:1.45;font-size:12px}.error{color:var(--red)}.working{color:var(--accent)}@media(max-width:1050px){main{grid-template-columns:265px minmax(0,1fr);padding:16px}.metricgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.folds{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:740px){main{grid-template-columns:1fr}header{padding:0 16px}aside{grid-template-columns:1fr 1fr}.top{flex-wrap:wrap}h1{font-size:22px}}@media(max-width:500px){aside{grid-template-columns:1fr}.box{padding:14px}.metric strong{font-size:20px}}
+</style>
+</head>
+<body>
+<header><div><strong>RV QuantTrade</strong><small>0.2</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
+<main>
+<aside>
+<div class="box"><h2>Dados de mercado</h2>
+<div class="switch" id="sources"><button data-source="binance" class="active">Binance</button><button data-source="csv">CSV</button><button data-source="demo">Demo</button></div>
+<div id="binance-fields"><div class="formrow"><div><label for="symbol">Par Spot</label><select id="symbol"><option>BTCUSDT</option><option>ETHUSDT</option><option>SOLUSDT</option><option>BNBUSDT</option></select></div><div><label for="interval">Intervalo</label><select id="interval"><option>5m</option><option selected>15m</option><option>30m</option><option>1h</option><option>4h</option><option>1d</option></select></div></div>
+<div class="field"><label for="start">Início UTC</label><input type="date" id="start"></div><div class="field"><label for="end">Fim UTC (exclusivo)</label><input type="date" id="end"></div><p>Entre 600 e 15.000 velas fechadas. Requer internet e curl do sistema.</p></div>
+<div id="csv-fields" class="hidden"><label for="csv">Arquivo OHLCV</label><input id="csv" type="file" accept=".csv,text/csv"><p>Colunas: open_time, open, high, low, close, volume. UTC em milissegundos.</p></div>
+<div id="demo-fields" class="hidden"><p>1.500 velas fictícias para testar o programa, não para medir rentabilidade real.</p></div>
+</div>
+<div class="box"><h2>Parâmetros de simulação</h2>
+<div class="field"><label for="capital">Capital (moeda de cotação)</label><input type="number" id="capital" value="100" min=".01" step=".01"></div>
+<div class="formrow"><div><label for="fraction">Exposição (%)</label><input type="number" id="fraction" value="10" min=".01" max="100" step=".1"></div><div><label for="min_order">Ordem mínima</label><input type="number" id="min_order" value="5" min=".01" step=".01"></div></div>
+<div class="formrow"><div><label for="fee">Taxa/lado (%)</label><input type="number" id="fee" value=".10" min="0" max="9.99" step=".01"></div><div><label for="slippage">Slippage/lado (%)</label><input type="number" id="slippage" value=".05" min="0" max="9.99" step=".01"></div></div>
+<div class="field"><label for="drawdown">Suspender ao perder (%)</label><input type="number" id="drawdown" value="10" min=".01" max="100" step=".1"></div>
+<button id="run" class="primary full">Executar pesquisa</button><p id="message" role="status">Nenhuma ordem real será enviada.</p>
+</div>
+</aside>
+<div class="main">
+<div class="top"><div><h1>Pesquisa quantitativa</h1><p id="dataset">Selecione dados e execute uma simulação walk-forward.</p></div><button id="export" disabled>Exportar resultado JSON</button></div>
+<div class="metricgrid">
+<div class="box metric"><span>Capital final · seleção</span><strong id="equity">—</strong></div>
+<div class="box metric"><span>Retorno líquido</span><strong id="ret">—</strong></div>
+<div class="box metric"><span>Operações executadas</span><strong id="trades">—</strong></div>
+<div class="box metric"><span>Drawdown máximo</span><strong id="dd">—</strong></div>
+</div>
+<div class="box chartbox"><h2>Patrimônio por janela de teste</h2><div id="chartempty" class="empty">O gráfico será preenchido após a primeira pesquisa.</div><canvas id="chart" class="hidden" aria-label="Evolução de patrimônio em simulação"></canvas><div id="legend" class="legend hidden"><span><i style="background:#64d8be"></i>Seleção walk-forward</span><span><i style="background:#76a7ff"></i>Operar sempre</span><span><i style="background:#a7b0bf"></i>Caixa</span></div></div>
+<div class="box"><h2>Comparação dos modelos</h2><div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Retorno</th><th>Saldo final</th><th>Trades</th><th>Precisão*</th><th>Recall*</th><th>Brier</th><th>Fator lucro</th><th>Drawdown</th></tr></thead><tbody id="models"><tr><td colspan="9" class="muted">Aguardando resultados.</td></tr></tbody></table></div><p>* Métricas dos sinais emitidos; as ordens podem ser bloqueadas pelo gerenciamento de risco.</p></div>
+<div class="box"><h2>Validação cronológica</h2><div id="folds" class="folds"><p>Quatro janelas de teste sem sobreposição.</p></div></div>
+<div class="notice">Pesquisa experimental. Custos e preenchimentos são aproximados; resultados históricos ou fictícios não garantem resultados futuros. Não há acesso à conta, chaves de API ou ordens reais.</div>
+</div>
+</main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+let source='binance', current=null, datasetLabel='', currentConfig=null, currentSource=null;
+const now=new Date(), start=new Date(now.getTime()-30*86400000);
+el('start').value=start.toISOString().slice(0,10);el('end').value=now.toISOString().slice(0,10);
+for(const b of document.querySelectorAll('[data-source]')) b.addEventListener('click',()=>{
+ source=b.dataset.source;
+ for(const x of document.querySelectorAll('[data-source]'))x.classList.toggle('active',x===b);
+ for(const k of ['binance','csv','demo'])el(k+'-fields').classList.toggle('hidden',k!==source);
+});
+const fmt=(n,d=2)=>n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const pct=n=>n===null?'—':fmt(n*100)+'%';
+const num=n=>n===null?'—':fmt(n,3);
+const val=id=>{const x=el(id); if(!x.checkValidity()||x.value==='')throw Error('Confira o campo '+x.previousElementSibling.textContent); return Number(x.value);};
+function render(r){
+ current=r;el('export').disabled=false;const s=r.results[5];
+ el('equity').textContent=fmt(s.equity,4);el('ret').textContent=pct(s.return);el('ret').className=s.return>0?'good':s.return<0?'bad':'muted';
+ el('trades').textContent=s.trades;el('dd').textContent=pct(s.drawdown);
+ el('dataset').textContent=datasetLabel+' · '+r.candles+' velas · teste: '+new Date(r.first_test).toISOString().slice(0,10)+' a '+new Date(r.last_test).toISOString().slice(0,10);
+ if(currentSource==='demo')el('dataset').textContent='Dados FICTÍCIOS · '+r.candles+' velas';
+ const body=el('models');body.replaceChildren();
+ r.results.forEach((x,i)=>{const tr=document.createElement('tr');if(i===5)tr.className='selected';
+ [x.name,pct(x.return),fmt(x.equity,4),x.trades,pct(x.precision),pct(x.recall),num(x.brier),num(x.profit_factor),pct(x.drawdown)].forEach((v,j)=>{const td=document.createElement('td');td.textContent=v;if(j===1)td.className=x.return>0?'good':x.return<0?'bad':'';tr.append(td)});body.append(tr)});
+ const folds=el('folds');folds.replaceChildren();
+ r.folds.forEach((f,i)=>{const box=document.createElement('div');box.className='fold';for(const [tag,text] of [['small','Janela '+(i+1)],['b',f.selected],['small','Treino: '+f.train],['small','Validação: '+f.validation],['small','Teste: '+f.test],['small','Limiar: '+(f.threshold===null?'não operar':fmt(f.threshold,4))]]){const n=document.createElement(tag);n.textContent=text;box.append(n)}folds.append(box)});
+ el('chartempty').classList.add('hidden');el('chart').classList.remove('hidden');el('legend').classList.remove('hidden');draw();
+}
+function draw(){
+ if(!current)return;const c=el('chart'),w=c.clientWidth,h=c.clientHeight;if(w<10)return;
+ const scale=window.devicePixelRatio||1;c.width=w*scale;c.height=h*scale;const ctx=c.getContext('2d');ctx.scale(scale,scale);
+ const series=[current.results[5],current.results[6],current.results[7]],colors=['#64d8be','#76a7ff','#a7b0bf'];
+ const vals=series.flatMap(x=>x.points);let lo=Math.min(...vals),hi=Math.max(...vals),pad=Math.max((hi-lo)*.12,current.initial*.002);lo-=pad;hi+=pad;
+ const x=i=>64+i*(w-82)/4,y=v=>10+(hi-v)*(h-40)/(hi-lo);ctx.font='11px Segoe UI';ctx.lineWidth=1;
+ for(let k=0;k<=4;k++){let v=lo+(hi-lo)*k/4;ctx.strokeStyle='#303949';ctx.beginPath();ctx.moveTo(64,y(v));ctx.lineTo(w-18,y(v));ctx.stroke();ctx.fillStyle='#9caabd';ctx.fillText(fmt(v,2),3,y(v)+4)}
+ for(let k=0;k<=4;k++){ctx.fillStyle='#9caabd';ctx.textAlign='center';ctx.fillText(k===0?'Início':'J'+k,x(k),h-7)}ctx.textAlign='left';
+ series.forEach((s,i)=>{ctx.strokeStyle=colors[i];ctx.lineWidth=2.5;ctx.setLineDash(i===2?[4,5]:[]);ctx.beginPath();s.points.forEach((v,j)=>j===0?ctx.moveTo(x(j),y(v)):ctx.lineTo(x(j),y(v)));ctx.stroke();ctx.setLineDash([]);s.points.forEach((v,j)=>{ctx.fillStyle=colors[i];ctx.beginPath();ctx.arc(x(j),y(v),3,0,Math.PI*2);ctx.fill()})});
+}
+window.addEventListener('resize',draw);
+el('run').addEventListener('click',async()=>{
+ const button=el('run'), message=el('message');button.disabled=true;el('export').disabled=true;message.className='working';message.textContent='Carregando dados e treinando cinco modelos...';
+ try{
+ const q=new URLSearchParams({capital:val('capital'),fraction:val('fraction')/100,min_order:val('min_order'),fee:val('fee')/100,slippage:val('slippage')/100,drawdown:val('drawdown')/100});
+ let body='', label=''; const activeSource=source; for(const b of document.querySelectorAll('[data-source]'))b.disabled=true;
+ if(activeSource==='binance'){
+ const a=Date.parse(el('start').value+'T00:00:00Z'),b=Date.parse(el('end').value+'T00:00:00Z');
+ if(!Number.isFinite(a)||!Number.isFinite(b)||b<=a)throw Error('Escolha datas válidas.');
+ q.set('symbol',el('symbol').value);q.set('interval',el('interval').value);q.set('start',a);q.set('end',b);label=el('symbol').value+' '+el('interval').value;
+ }else if(activeSource==='csv'){const file=el('csv').files[0];if(!file)throw Error('Selecione um CSV.');if(file.size>8e6)throw Error('CSV muito grande.');body=await file.text();label=file.name;}else{label='Demo';}
+ for(const b of document.querySelectorAll('[data-source]'))b.disabled=true;
+ const response=await fetch('/api/'+activeSource+'?'+q.toString(),{method:'POST',headers:{'Content-Type':'text/plain'},body});
+ const result=await response.json();if(!response.ok)throw Error(result.error||'Falha na pesquisa.');
+ datasetLabel=label;currentSource=activeSource;currentConfig=Object.fromEntries(q.entries());render(result);message.textContent='Pesquisa concluída. Nenhuma ordem real executada.';message.className='working';
+ }catch(e){message.textContent=e.message;message.className='error';if(current)el('export').disabled=false;}
+ finally{button.disabled=false;for(const b of document.querySelectorAll('[data-source]'))b.disabled=false;}
+});
+el('export').addEventListener('click',()=>{if(!current)return;const blob=new Blob([JSON.stringify({dataset:datasetLabel,source:currentSource,config:currentConfig,...current},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rv-quanttrade-research.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+</script>
+</body>
+</html>
