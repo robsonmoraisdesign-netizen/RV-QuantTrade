@@ -17,6 +17,28 @@ pub fn read_csv(path: impl AsRef<Path>) -> Result<Vec<Candle>, String> {
 }
 
 pub fn parse_csv(input: &str) -> Result<Vec<Candle>, String> {
+    let input=input.trim_start_matches('\u{feff}').trim();
+    if input.lines().next().is_some_and(|line|line.split(',').count()==12){
+        let mut normalized=String::from("open_time,open,high,low,close,volume\n");
+        let mut duration=None;
+        for (i,line) in input.lines().enumerate(){
+            let f:Vec<_>=line.split(',').map(str::trim).collect();
+            if f.len()!=12 || f.iter().any(|v| !v.parse::<f64>().is_ok_and(|n|n.is_finite()&&n>=0.0)){
+                return Err(format!("Linha Binance inválida: {}",i+1));
+            }
+            let t:u64=f[0].parse().map_err(|_|"Horário inválido")?;
+            let end:u64=f[6].parse().map_err(|_|"Fechamento inválido")?;
+            let unit=if t>=100_000_000_000_000 {1000}else{1};
+            let next=end.checked_add(1).ok_or("Fechamento inválido")?;
+            if next<=t || t%unit!=0 || next%unit!=0 {return Err("Duração inválida".into());}
+            let step=(next-t)/unit;
+            if duration.replace(step).is_some_and(|d|d!=step){return Err("Intervalos inconsistentes".into());}
+            normalized.push_str(&format!("{},{}\n",t/unit,f[1..6].join(",")));
+        }
+        let rows=parse_csv(&normalized)?;
+        if duration!=Some(rows[1].time-rows[0].time){return Err("Lacuna no arquivo Binance".into());}
+        return Ok(rows);
+    }
     let mut rows: Vec<Candle> = Vec::new();
     let mut lines = input.lines();
     let header = lines.next().ok_or("Empty CSV")?.trim_start_matches('\u{feff}').trim();
@@ -83,4 +105,13 @@ mod tests {
         let csv = "open_time,open,high,low,close,volume\n1,10,12,9,11,2\n2,10,12,9,11,2\n4,10,12,9,11,2";
         assert!(parse_csv(csv).is_err());
     }
+}
+
+#[test]
+fn native_spot_csv(){
+ let input="1735689600000000,10,12,9,11,50,1735690499999999,500,1,2,20,0\n1735690500000000,11,12,9,10,60,1735691399999999,600,1,2,20,0";
+ let r=parse_csv(input).unwrap();
+ assert_eq!(r[0].time,1735689600000);
+ assert_eq!(r[1].time-r[0].time,900000);
+ assert!(parse_csv(&input.replace("1735691399999999","1735691399999000")).is_err());
 }

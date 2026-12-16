@@ -8,17 +8,18 @@
 </style>
 </head>
 <body>
-<header><div><strong>RV QuantTrade</strong><small>0.2</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
+<header><div><strong>RV QuantTrade</strong><small>0.3</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
 <main>
 <aside>
 <div class="box"><h2>Dados de mercado</h2>
 <div class="switch" id="sources"><button data-source="binance" class="active">Binance</button><button data-source="csv">CSV</button><button data-source="demo">Demo</button></div>
 <div id="binance-fields"><div class="formrow"><div><label for="symbol">Par Spot</label><select id="symbol"><option>BTCUSDT</option><option>ETHUSDT</option><option>SOLUSDT</option><option>BNBUSDT</option></select></div><div><label for="interval">Intervalo</label><select id="interval"><option>5m</option><option selected>15m</option><option>30m</option><option>1h</option><option>4h</option><option>1d</option></select></div></div>
 <div class="field"><label for="start">Início UTC</label><input type="date" id="start"></div><div class="field"><label for="end">Fim UTC (exclusivo)</label><input type="date" id="end"></div><p>Entre 600 e 15.000 velas fechadas. Requer internet e curl do sistema.</p></div>
-<div id="csv-fields" class="hidden"><label for="csv">Arquivo OHLCV</label><input id="csv" type="file" accept=".csv,text/csv"><p>Colunas: open_time, open, high, low, close, volume. UTC em milissegundos.</p></div>
+<div id="csv-fields" class="hidden"><label for="csv">Arquivo OHLCV</label><input id="csv" type="file" accept=".csv,text/csv"><p>CSV Spot Binance original de 12 colunas sem cabeçalho ou OHLCV de 6 colunas com cabeçalho. Use um par por arquivo.</p></div>
 <div id="demo-fields" class="hidden"><p>1.500 velas fictícias para testar o programa, não para medir rentabilidade real.</p></div>
 </div>
 <div class="box"><h2>Parâmetros de simulação</h2>
+<div class="field"><label for="group">Velas por operação</label><select id="group"><option value="1">1 · intervalo original</option><option value="4">4 · 15 min vira 1 h</option><option value="16">16 · 15 min vira 4 h</option></select><p>O treino precisa de pelo menos 600 velas após agrupar.</p></div>
 <div class="field"><label for="capital">Capital (moeda de cotação)</label><input type="number" id="capital" value="100" min=".01" step=".01"></div>
 <div class="formrow"><div><label for="fraction">Exposição (%)</label><input type="number" id="fraction" value="10" min=".01" max="100" step=".01"></div><div><label for="min_order">Ordem mínima</label><input type="number" id="min_order" value="5" min=".01" step=".01"></div></div>
 <div class="formrow"><div><label for="fee">Taxa/lado (%)</label><input type="number" id="fee" value=".10" min="0" max="9.99" step=".01"></div><div><label for="slippage">Slippage/lado (%)</label><input type="number" id="slippage" value=".05" min="0" max="9.99" step=".01"></div></div>
@@ -37,6 +38,8 @@
 <div class="box chartbox"><h2>Patrimônio por janela de teste</h2><div id="chartempty" class="empty">O gráfico será preenchido após a primeira pesquisa.</div><canvas id="chart" class="hidden" aria-label="Evolução de patrimônio em simulação"></canvas><div id="legend" class="legend hidden"><span><i style="background:#64d8be"></i>Seleção walk-forward</span><span><i style="background:#76a7ff"></i>Operar sempre</span><span><i style="background:#a7b0bf"></i>Caixa</span></div></div>
 <div class="box"><h2>Comparação dos modelos</h2><div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Retorno</th><th>Saldo final</th><th>Trades</th><th>Precisão*</th><th>Recall*</th><th>Brier</th><th>Fator lucro</th><th>Drawdown</th></tr></thead><tbody id="models"><tr><td colspan="9" class="muted">Aguardando resultados.</td></tr></tbody></table></div><p>* Métricas dos sinais emitidos; as ordens podem ser bloqueadas pelo gerenciamento de risco.</p></div>
 <div class="box"><h2>Validação cronológica</h2><div id="folds" class="folds"><p>Quatro janelas de teste sem sobreposição.</p></div></div>
+<div class="box"><h2>Decisões de validação</h2><p id="summary"></p><div id="audit"></div></div>
+<div class="box"><div class="top"><h2>Operações da seleção</h2><button id="download" disabled>Baixar CSV</button></div><div class="tablewrap"><table><thead><tr><th>Abertura UTC</th><th>Modelo</th><th>Posição</th><th>Custos</th><th>Resultado</th><th>Saldo</th></tr></thead><tbody id="ledger"></tbody></table></div><p id="limit"></p></div>
 <div class="notice">Pesquisa experimental. Custos e preenchimentos são aproximados; resultados históricos ou fictícios não garantem resultados futuros. Não há acesso à conta, chaves de API ou ordens reais.</div>
 </div>
 </main>
@@ -56,7 +59,7 @@ const pct=n=>n===null?'—':fmt(n*100)+'%';
 const num=n=>n===null?'—':fmt(n,3);
 const val=id=>{const x=el(id); if(!x.checkValidity()||x.value==='')throw Error('Confira o campo '+x.previousElementSibling.textContent); return Number(x.value);};
 function render(r){
- current=r;el('export').disabled=false;const s=r.results[5];
+ diagnostics(r);current=r;el('export').disabled=false;const s=r.results[5];
  el('equity').textContent=fmt(s.equity,4);el('ret').textContent=pct(s.return);el('ret').className=s.return>0?'good':s.return<0?'bad':'muted';
  el('trades').textContent=s.trades;el('dd').textContent=pct(s.drawdown);
  el('dataset').textContent=datasetLabel+' · '+r.candles+' velas · teste: '+new Date(r.first_test).toISOString().slice(0,10)+' a '+new Date(r.last_test).toISOString().slice(0,10);
@@ -65,9 +68,36 @@ function render(r){
  r.results.forEach((x,i)=>{const tr=document.createElement('tr');if(i===5)tr.className='selected';
  [x.name,pct(x.return),fmt(x.equity,4),x.trades,pct(x.precision),pct(x.recall),num(x.brier),num(x.profit_factor),pct(x.drawdown)].forEach((v,j)=>{const td=document.createElement('td');td.textContent=v;if(j===1)td.className=x.return>0?'good':x.return<0?'bad':'';tr.append(td)});body.append(tr)});
  const folds=el('folds');folds.replaceChildren();
- r.folds.forEach((f,i)=>{const box=document.createElement('div');box.className='fold';for(const [tag,text] of [['small','Janela '+(i+1)],['b',f.selected],['small','Treino: '+f.train],['small','Validação: '+f.validation],['small','Teste: '+f.test],['small','Limiar: '+(f.threshold===null?'não operar':fmt(f.threshold,4))]]){const n=document.createElement(tag);n.textContent=text;box.append(n)}folds.append(box)});
+ r.folds.forEach((f,i)=>{const box=document.createElement('div');box.className='fold';for(const [tag,text] of [['small','Janela '+(i+1)],['b',f.selected],['small','Resultado: '+fmt(f.delta,4)],['small','Treino: '+f.train],['small','Validação: '+f.validation],['small','Teste: '+f.test],['small','Limiar: '+(f.threshold===null?'não operar':fmt(f.threshold,4))]]){const n=document.createElement(tag);n.textContent=text;box.append(n)}folds.append(box)});
  el('chartempty').classList.add('hidden');el('chart').classList.remove('hidden');el('legend').classList.remove('hidden');draw();
 }
+function diagnostics(r){
+ const selected=r.results[5], n=r.folds.reduce((a,b)=>a+b.test,0);
+ el('summary').textContent=r.raw_count+' velas originais · '+r.step_ms/60000+' min por operação · '+(r.raw_count%r.group)+' velas finais incompletas excluídas. '+selected.positive_targets+' de '+n+' períodos de teste positivos após custos. Brier de referência (frequência do treino): '+fmt(r.base_brier,5)+'.';
+ el('audit').replaceChildren();
+ for(const [i,f] of r.folds.entries()){
+ const d=document.createElement('details'),h=document.createElement('summary');h.style.cssText='cursor:pointer;padding:12px 0;color:#64d8be';
+ h.textContent='Janela '+(i+1)+' · '+f.selected+' · '+f.audit.filter(a=>a.reason==='elegível').length+' de '+f.audit.length+' configurações elegíveis';
+ d.append(h);
+ for(const model of new Set(f.audit.map(a=>a.model))){
+ const tally={};for(const a of f.audit.filter(a=>a.model===model))tally[a.reason]=(tally[a.reason]||0)+1;
+ const line=document.createElement('p');line.textContent=model+' — '+Object.entries(tally).map(([k,v])=>v+' × '+k).join(' · ');d.append(line);
+ }
+ el('audit').append(d);
+ }
+ el('ledger').replaceChildren();
+ for(const t of r.ledger.slice(0,100)){
+ const row=el('ledger').insertRow();
+ for(const v of [new Date(t.open_time).toISOString().slice(0,16).replace('T',' '),t.model,fmt(t.stake,4),fmt(t.cost_impact,5),fmt(t.pnl,5),fmt(t.equity,5)])row.insertCell().textContent=v;
+ }
+ el('limit').textContent=r.ledger.length?'Mostrando até 100 operações. O CSV inclui todas.':'Nenhuma operação executada. Consulte as decisões de validação.';
+ el('download').disabled=!r.ledger.length;
+}
+el('download').onclick=()=>{
+ const rows=current.ledger,cols=Object.keys(rows[0]);
+ const text=[cols.join(','),...rows.map(t=>cols.map(k=>t[k]).join(','))].join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download='rv-operacoes.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
 function draw(){
  if(!current)return;const c=el('chart'),w=c.clientWidth,h=c.clientHeight;if(w<10)return;
  const scale=window.devicePixelRatio||1;c.width=w*scale;c.height=h*scale;const ctx=c.getContext('2d');ctx.scale(scale,scale);
@@ -82,7 +112,7 @@ window.addEventListener('resize',draw);
 el('run').addEventListener('click',async()=>{
  const button=el('run'), message=el('message');button.disabled=true;el('export').disabled=true;message.className='working';message.textContent='Carregando dados e treinando cinco modelos...';
  try{
- const q=new URLSearchParams({capital:val('capital'),fraction:val('fraction')/100,min_order:val('min_order'),fee:val('fee')/100,slippage:val('slippage')/100,drawdown:val('drawdown')/100});
+ const q=new URLSearchParams({group:el('group').value,capital:val('capital'),fraction:val('fraction')/100,min_order:val('min_order'),fee:val('fee')/100,slippage:val('slippage')/100,drawdown:val('drawdown')/100});
  let body='', label=''; const activeSource=source; for(const b of document.querySelectorAll('[data-source]'))b.disabled=true;
  if(activeSource==='binance'){
  const a=Date.parse(el('start').value+'T00:00:00Z'),b=Date.parse(el('end').value+'T00:00:00Z');

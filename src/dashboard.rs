@@ -57,7 +57,7 @@ fn handle(stream:&mut TcpStream,port:u16)->Result<(),String>{
             "/api/binance"=>market::download(param(q,"symbol").ok_or("Missing symbol")?,param(q,"interval").ok_or("Missing interval")?,number(q,"start")?,number(q,"end")?)?,
             _=>return Err("Unknown endpoint".into())
         };
-        let report=research::run(&rows,cfg)?;
+        let report=research::grouped(&rows,cfg,if param(q,"group").is_some(){number(q,"group")?}else{1})?;
         Ok(report.json())
     })();
     match result{Ok(s)=>respond(stream,"200 OK","application/json",&s),Err(e)=>respond(stream,"400 Bad Request","application/json",&format!("{{\"error\":{}}}",json_string(&e)))}.map_err(|e|e.to_string())
@@ -66,7 +66,7 @@ pub fn serve(open:bool)->Result<(),String>{
     let listener=TcpListener::bind(("127.0.0.1",0)).map_err(|e|e.to_string())?;
     let port=listener.local_addr().map_err(|e|e.to_string())?.port();
     let url=format!("http://127.0.0.1:{port}/");
-    println!("RV-QuantTrade 0.2 - dashboard local\n{url}\nPress Ctrl+C to stop. No real trades.");
+    println!("RV-QuantTrade 0.3 - dashboard local\n{url}\nPress Ctrl+C to stop. No real trades.");
     if open {
         let mut cmd=if cfg!(windows){let mut c=Command::new("cmd");c.args(["/C","start","",&url]);c}else if cfg!(target_os="macos"){let mut c=Command::new("open");c.arg(&url);c}else{let mut c=Command::new("xdg-open");c.arg(&url);c};
         if let Err(e)=cmd.spawn(){eprintln!("Open the URL manually: {e}");}

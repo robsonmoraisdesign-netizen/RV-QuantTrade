@@ -46,17 +46,16 @@ jobs:
         run: rustup toolchain install stable --profile minimal
       - name: Build research
         run: cargo +stable build --release --locked
-      - name: Download official Binance archives and verify SHA-256
-        run: |
-          python tools/download_archive.py --symbol BTCUSDT --interval 15m --month 2025-01 --output data/btc.csv
-          python tools/download_archive.py --symbol ETHUSDT --interval 15m --month 2025-01 --output data/eth.csv
-      - name: Real historical walk-forward (isolated balances)
-        run: |
-          mkdir -p reports
-          target/release/rv-quanttrade research data/btc.csv --report reports/btc-2025-01.json
-          target/release/rv-quanttrade research data/eth.csv --report reports/eth-2025-01.json
+      - uses: actions/checkout@v4
+        with:
+          ref: 8ab4cf4f5c2d1f40959e4b4853be960be9e27301
+          path: old
+      - name: Build previous engine
+        run: cargo +stable build --manifest-path old/Cargo.toml --release --locked
+      - name: Compare historical windows
+        run: python tools/compare_windows.py
       - uses: actions/upload-artifact@v4
         with:
-          name: historical-research-2025-01
+          name: historical-comparison
           path: reports/
           if-no-files-found: error

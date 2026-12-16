@@ -34,16 +34,18 @@ fn execute() -> Result<(), String> {
         },
         "backtest" | "research" => read_csv(args.next().ok_or("Provide the input CSV path")?)?,
         "help" | "--help" | "-h" => {
-            println!("RV-QuantTrade 0.2 | Research only\n\nCommands:\n  dashboard [--no-open]\n  demo\n  backtest <file.csv>\n  research-demo\n  research <file.csv>\n  fetch <symbol> <interval> <start_ms> <end_ms> <output.csv>\n\nOptions: --capital 100 --fraction 0.10 --fee 0.001 --slippage 0.0005\n         --min-order 5 --confidence 0.65 --max-drawdown 0.10 --report trades.csv");
+            println!("RV-QuantTrade 0.3 | Research only\n\nCommands:\n  dashboard [--no-open]\n  demo\n  backtest <file.csv>\n  research-demo\n  research <file.csv>\n  fetch <symbol> <interval> <start_ms> <end_ms> <output.csv>\n\nResearch: --group 1|4|16\nOptions: --capital 100 --fraction 0.10 --fee 0.001 --slippage 0.0005\n         --min-order 5 --confidence 0.65 --max-drawdown 0.10 --report trades.csv");
             return Ok(());
         },
         _ => return Err(format!("Unknown command: {command}")),
     };
+    let mut group=1usize;
     let mut cfg = Config::default();
     let mut report_path = None;
     while let Some(key) = args.next() {
         let value = args.next().ok_or_else(|| format!("Missing value for {key}"))?;
         if key == "--report" { report_path = Some(value); continue; }
+        if key=="--group" && is_research {group=value.parse().map_err(|_|"Invalid group")?;continue;}
         let v: f64 = value.parse().map_err(|_| format!("Invalid value for {key}"))?;
         match key.as_str() {
             "--capital" => cfg.capital = v,
@@ -57,7 +59,7 @@ fn execute() -> Result<(), String> {
         }
     }
     if is_research {
-        let report=research::run(&rows,cfg)?;
+        let report=research::grouped(&rows,cfg,group)?;
         println!("WALK-FORWARD RESEARCH | {} candles | quote currency units",report.candles);
         for (i,f) in report.folds.iter().enumerate(){println!("Fold {}: train={} validation={} test={} selected={}",i+1,f.train,f.validation,f.test,f.selected);}
         for s in &report.results{println!("{:<25} equity={:>10.4} return={:+.4}% trades={} wins={} drawdown={:.4}% precision={:?} recall={:?} brier={:?}",s.name,s.equity,(s.equity/report.initial-1.0)*100.0,s.trades,s.wins,s.drawdown*100.0,s.precision(),s.recall(),s.brier());}
