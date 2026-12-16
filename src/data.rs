@@ -9,6 +9,7 @@ pub struct Candle {
     pub low: f64,
     pub close: f64,
     pub volume: f64,
+    pub flow: Option<(f64,u64)>,
 }
 
 pub fn read_csv(path: impl AsRef<Path>) -> Result<Vec<Candle>, String> {
@@ -35,7 +36,14 @@ pub fn parse_csv(input: &str) -> Result<Vec<Candle>, String> {
             if duration.replace(step).is_some_and(|d|d!=step){return Err("Intervalos inconsistentes".into());}
             normalized.push_str(&format!("{},{}\n",t/unit,f[1..6].join(",")));
         }
-        let rows=parse_csv(&normalized)?;
+        let mut rows=parse_csv(&normalized)?;
+        for (c,line) in rows.iter_mut().zip(input.lines()){
+            let values:Vec<_>=line.split(',').map(str::trim).collect();
+            let buy:f64=values[9].parse().map_err(|_|"Volume inválido")?;
+            let count:u64=values[8].parse().map_err(|_|"Contagem inválida")?;
+            if buy>c.volume {return Err("Volume comprador acima do total".into());}
+            c.flow=Some((buy,count));
+        }
         if duration!=Some(rows[1].time-rows[0].time){return Err("Lacuna no arquivo Binance".into());}
         return Ok(rows);
     }
@@ -52,7 +60,7 @@ pub fn parse_csv(input: &str) -> Result<Vec<Candle>, String> {
         let num = |j: usize| f[j].parse::<f64>().map_err(|_| format!("Invalid number at line {}", i + 2));
         let c = Candle {
             time: f[0].parse().map_err(|_| format!("Invalid time at line {}", i + 2))?,
-            open: num(1)?, high: num(2)?, low: num(3)?, close: num(4)?, volume: num(5)?,
+            open: num(1)?, high: num(2)?, low: num(3)?, close: num(4)?, volume: num(5)?, flow:None,
         };
         if ![c.open,c.high,c.low,c.close,c.volume].iter().all(|x| x.is_finite())
             || c.low <= 0.0 || c.high < c.open.max(c.close)
@@ -88,7 +96,7 @@ pub fn synthetic(count: usize) -> Vec<Candle> {
         let close = open * (1.0 + 0.002 * (i as f64 / 19.0).sin() + noise);
         last = close;
         Candle { time: i as u64 * 900_000, open, high: open.max(close) * 1.002,
-            low: open.min(close) * 0.998, close, volume: 100.0 + 5000.0 * noise.abs() }
+            low: open.min(close) * 0.998, close, volume: 100.0 + 5000.0 * noise.abs(),flow:None }
     }).collect()
 }
 
@@ -114,4 +122,23 @@ fn native_spot_csv(){
  assert_eq!(r[0].time,1735689600000);
  assert_eq!(r[1].time-r[0].time,900000);
  assert!(parse_csv(&input.replace("1735691399999999","1735691399999000")).is_err());
+}
+
+pub fn merge(input:&str)->Result<Vec<Candle>,String>{
+    let mut sets=input.split("\n---RVFILE---\n").map(parse_csv).collect::<Result<Vec<_>,_>>()?;
+    sets.sort_by_key(|s|s[0].time);
+    let all:Vec<_>=sets.into_iter().flatten().collect();
+    validate_spacing(&all)?;
+    if all.iter().any(|c|c.flow.is_some()!=all[0].flow.is_some()){
+        return Err("Use o mesmo formato em todos os meses".into());
+    }
+    Ok(all)
+}
+
+#[test]
+fn consecutive_only(){
+    let a="open_time,open,high,low,close,volume\n0,1,1,1,1,0\n1,1,1,1,1,0";
+    let b=a.replace("\n1,","\n3,").replace("\n0,","\n2,");
+    assert_eq!(merge(&format!("{b}\n---RVFILE---\n{a}")).unwrap().len(),4);
+    assert!(merge(&format!("{a}\n---RVFILE---\n{a}")).is_err());
 }

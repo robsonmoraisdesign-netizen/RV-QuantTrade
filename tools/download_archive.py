@@ -43,7 +43,7 @@ def get(url):
     return data
 
 
-def download(symbol, interval, month, output):
+def download(symbol, interval, month, output, native=False):
     if not re.fullmatch(r"[A-Z0-9]{5,20}", symbol):
         raise ValueError("Invalid symbol")
     y, m = map(int, month.split("-"))
@@ -67,7 +67,11 @@ def download(symbol, interval, month, output):
     rows = normalize(content,start,end,step,y>=2025)
     if Path(output).exists():
         raise FileExistsError(output)
-    write_csv(output,rows)
+    if native:
+        Path(output).parent.mkdir(parents=True,exist_ok=True)
+        Path(output).write_text(content,encoding="utf-8")
+    else:
+        write_csv(output,rows)
     print(f"Verified SHA-256 {checksum}; {len(rows)} candles saved: {symbol} {month} {interval}",flush=True)
 
 

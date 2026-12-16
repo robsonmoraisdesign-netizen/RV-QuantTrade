@@ -1,4 +1,22 @@
-# RV-QuantTrade 0.3
+# RV-QuantTrade 0.4
+
+Simulador local de pesquisa, sem acesso à conta e sem transmissão de ordens. A opção **Saída dinâmica** está selecionada por padrão. Para reproduzir o motor anterior, escolha **Seleção clássica**. As instruções sobre cinco modelos, validação de limiares, grupos fixos e seleção de caixa abaixo se referem ao modo clássico.
+
+## Usar o novo modo
+
+Abra o executável e selecione Binance, CSV ou Demo. Use intervalos de 5 ou 15 minutos. No seletor CSV, selecione juntos os arquivos mensais originais do mesmo par e intervalo com nomes como BTCUSDT-15m-2025-01.csv. O programa ordena por data e rejeita lacunas, sobreposições e formatos mistos. Os CSVs não trazem o símbolo nas linhas, por isso a conferência do par depende do nome. Até 64 MB e 350 mil velas (mínimo 600). A consulta REST continua limitada a 15 mil velas. A demonstração usa dados artificiais. A CLI aceita um arquivo com o comando `rv-quanttrade dynamic arquivo.csv --report resultado.json`.
+
+## Decisões e avaliação
+
+O experimento usa duas regressões ridge independentes, ajustadas no início de cada uma das quatro janelas da segunda metade do histórico. Cada alvo de treinamento termina antes do primeiro instante de teste da janela. A primeira metade serve de histórico inicial. Nenhum filtro de aprovação do motor clássico se aplica a este experimento. O modelo usa retornos móveis de 15 minutos, uma e quatro horas, mais cinco minutos quando disponíveis. Inclui amplitude, volume, desequilíbrio do volume agressor e atividade relativa por número de negócios. CSVs de seis colunas e Demo não fornecem os dois últimos indicadores. A coleta REST no painel mantém os dados extras. A exportação antiga via fetch continua com seis colunas.
+
+A entrada exige previsão de quatro horas positiva após custos, com uma única posição. A cada abertura subsequente, a previsão bruta de uma hora negativa determina a saída. O limite de quatro horas, a suspensão por queda patrimonial ou o fim da amostra também encerram a operação. Não há reentrada na mesma abertura. As previsões usam apenas velas fechadas. A simulação supõe execução na próxima abertura com slippage, sem latência adicional. O patrimônio é marcado a cada fechamento pelo valor estimado de liquidação, com saída na abertura seguinte se atingir a perda limite. Não há garantia de preço nem proteção intravela. As janelas compartilham o saldo e as posições.
+
+O controle de quatro horas segue a mesma regra de entrada com saída no prazo. Comprar e manter usa a mesma fração inicial, sujeito à mesma suspensão. Os pontos no gráfico são saldos marcados ao fim de cada janela. O JSON inclui configurações e histórico da saída dinâmica. Os dois CSVs exportam operações e períodos de quatro horas positivos sem entrada. Esses períodos retrospectivos se sobrepõem, incluem posições já abertas e não podem ser somados como lucro disponível. Os intervalos finais sem quatro horas completas não entram nesse diagnóstico.
+
+O CI compara as duas versões por mês e no primeiro trimestre agregado de 2025 (15 min), além de abril de 2026 (5 min), para BTCUSDT e ETHUSDT. O trimestre reutiliza os meses individuais. Os testes não comprovam rentabilidade.
+
+## Histórico da versão 0.3 e modo clássico
 
 ## Novidades da versão 0.3
 
@@ -8,7 +26,7 @@ No painel ou em `research arquivo.csv --group 4 --report pesquisa.json`, use gru
 
 A seleção exige no mínimo 10 operações em validação e resultado positivo também sob custo adicional de 0,05% sobre o valor líquido de saída. A pontuação subtrai metade do drawdown normal do retorno sob estresse. Os coeficientes são experimentais. A suspensão no teste permanece entre janelas. Empates mantêm o primeiro candidato. O relatório informa o primeiro motivo de exclusão de cada limiar. O Brier de referência usa a proporção positiva do treino por janela. Compare apenas previsões sobre as mesmas amostras. O JSON inclui todas as configurações avaliadas e as operações da seleção. O CSV exporta as operações da seleção. O modelo Ridge usa retorno decimal como limiar, os demais usam probabilidade.
 
-O teste histórico usa oito séries mensais independentes, cada uma com seu próprio saldo, sem reinvestimento entre meses. Os pares e meses não representam uma carteira ou teste definitivo. A comparação por hora altera a duração e o número de amostras. Para extrapolar, reserve um período ainda não examinado.
+
 
 
 Motor experimental de pesquisa quantitativa e simulação de criptomoedas, com núcleo **Rust** e painel local. **Não acessa contas, não recebe chaves, não envia ordens e não movimenta dinheiro real.** Parâmetros de pesquisa não são recomendações.
@@ -65,7 +83,7 @@ O script confere SHA-256 publicado pela Binance, mês completo e converte micros
 | Limite de drawdown | 10% |
 
 ## Testes e limitações
-GitHub Actions compila Windows e Linux, executa testes unitários, testa o painel por HTTP e roda um workflow de pesquisa histórica em BTCUSDT e ETHUSDT para quatro meses independentes usando os arquivos oficiais. Se a rede dos runners bloquear o download, essa etapa falhará explicitamente. Os dados históricos, taxas e execução simplificada não representam fila de ordens, preenchimentos parciais ou perdas intravela. Nenhuma estratégia é aprovada para uso com dinheiro real.
+GitHub Actions compila Windows e Linux, executa testes unitários, testa o painel por HTTP e roda um workflow de pesquisa histórica em BTCUSDT e ETHUSDT para os intervalos definidos na seção 0.4 usando os arquivos oficiais. Se a rede dos runners bloquear o download, essa etapa falhará explicitamente. Os dados históricos, taxas e execução simplificada não representam fila de ordens, preenchimentos parciais ou perdas intravela. Nenhuma estratégia é aprovada para uso com dinheiro real.
 
 Próximos passos: reforçar validação em vários meses e regimes, calibração de probabilidades, integração WebSocket, armazenamento e paper trading persistente, portfólio multiativos, filtros reais da corretora e posteriormente Testnet com revisão e aprovação separadas.
 

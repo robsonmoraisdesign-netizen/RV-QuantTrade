@@ -26,15 +26,15 @@ fn execute() -> Result<(), String> {
         file.write_all(market::csv(&rows).as_bytes()).map_err(|e|e.to_string())?;
         println!("Downloaded {} closed candles",rows.len());return Ok(());
     }
-    let is_research=command=="research"||command=="research-demo";
+    let is_research=command=="dynamic"||command=="research"||command=="research-demo";
     let rows = match command.as_str() {
         "demo" | "research-demo" => {
             println!("DEMO: fictional market data. Not evidence of profitability.");
             synthetic(1500)
         },
-        "backtest" | "research" => read_csv(args.next().ok_or("Provide the input CSV path")?)?,
+        "dynamic" | "backtest" | "research" => read_csv(args.next().ok_or("Provide the input CSV path")?)?,
         "help" | "--help" | "-h" => {
-            println!("RV-QuantTrade 0.3 | Research only\n\nCommands:\n  dashboard [--no-open]\n  demo\n  backtest <file.csv>\n  research-demo\n  research <file.csv>\n  fetch <symbol> <interval> <start_ms> <end_ms> <output.csv>\n\nResearch: --group 1|4|16\nOptions: --capital 100 --fraction 0.10 --fee 0.001 --slippage 0.0005\n         --min-order 5 --confidence 0.65 --max-drawdown 0.10 --report trades.csv");
+            println!("RV-QuantTrade 0.4 | Research only\n\nCommands:\n  dynamic <file.csv> --report result.json\n  dashboard [--no-open]\n  demo\n  backtest <file.csv>\n  research-demo\n  research <file.csv>\n  fetch <symbol> <interval> <start_ms> <end_ms> <output.csv>\n\nResearch: --group 1|4|16\nOptions: --capital 100 --fraction 0.10 --fee 0.001 --slippage 0.0005\n         --min-order 5 --confidence 0.65 --max-drawdown 0.10 --report trades.csv");
             return Ok(());
         },
         _ => return Err(format!("Unknown command: {command}")),
@@ -57,6 +57,11 @@ fn execute() -> Result<(), String> {
             "--max-drawdown" => cfg.max_drawdown = v,
             _ => return Err(format!("Unknown option: {key}")),
         }
+    }
+    if command=="dynamic"{
+        let json=rv_quanttrade::dynamic::run(&rows,cfg)?;
+        if let Some(path)=report_path {fs::write(path,json).map_err(|e|e.to_string())?;}else{println!("{json}");}
+        return Ok(());
     }
     if is_research {
         let report=research::grouped(&rows,cfg,group)?;

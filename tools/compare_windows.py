@@ -1,20 +1,38 @@
-"""Compare frozen 0.2 and current policies on the same verified Spot archives."""
-import json, subprocess, pathlib, collections
+"""Reproducible independent windows and merged series, no private data."""
+import json
+from pathlib import Path
+import subprocess
 from download_archive import download
-out=pathlib.Path("reports")
+
+out=Path("reports")
 out.mkdir(exist_ok=True)
+
+def compare(symbol,interval,label,path):
+    for tag,binary,cmd,index in [("v03","old/target/release/rv-quanttrade","research",5),
+                                 ("v04","target/release/rv-quanttrade","dynamic",0)]:
+        dest=out/f"{symbol}-{interval}-{label}-{tag}.json"
+        subprocess.run([binary,cmd,str(path),"--report",str(dest)],check=True,stdout=subprocess.DEVNULL)
+        r=json.loads(dest.read_text())
+        s=r["results"][index]
+        assert len(r["ledger"])==s["trades"]
+        assert abs(sum(t["pnl"] for t in r["ledger"])-(s["equity"]-r["initial"]))<1e-6
+        if tag=="v04":
+            assert r["flow"]
+            assert all(a["exit_time"]<b["open_time"] for a,b in zip(r["ledger"],r["ledger"][1:]))
+            assert all(0<t["bars"]*r["step_ms"]<=14400000 for t in r["ledger"])
+        print("COMPARE",symbol,interval,label,tag,s["trades"],s["wins"],round(s["equity"],5),
+              round(s["drawdown"],6),[round(b["equity"],5) for b in r["results"][1:]] if tag=="v04" else [],flush=True)
+
 for symbol in ["BTCUSDT","ETHUSDT"]:
-    for month in ["2025-01","2025-06","2025-10","2026-03"]:
-        path=pathlib.Path(f"data/{symbol}-{month}.csv")
-        download(symbol,"15m",month,path)
-        for tag,binary,options in [("v02","old/target/release/rv-quanttrade",[]),("v03","target/release/rv-quanttrade",[]),("v03-hour","target/release/rv-quanttrade",["--group","4"])]:
-            dest=out/f"{symbol}-{month}-{tag}.json"
-            subprocess.run([binary,"research",str(path),"--report",str(dest),*options],check=True,stdout=subprocess.DEVNULL)
-            report=json.loads(dest.read_text())
-            sel=report["results"][5]
-            reasons=collections.Counter(a["reason"] for f in report["folds"] for a in f.get("audit",[]))
-            if tag!="v02":
-                assert len(report["ledger"])==sel["trades"]
-                assert abs(sum(t["pnl"] for t in report["ledger"])-(sel["equity"]-report["initial"]))<1e-6
-                assert sum(reasons.values())==136
-            print("COMPARE",symbol,month,tag,sel["trades"],sel["wins"],sel["equity"],sel["drawdown"],reasons.most_common(2),flush=True)
+    chunks=[]
+    for month in ["2025-01","2025-02","2025-03"]:
+        path=Path(f"data/{symbol}-15m-{month}.csv")
+        download(symbol,"15m",month,path,native=True)
+        chunks.append(path.read_text().strip())
+        compare(symbol,"15m",month,path)
+    joined=Path(f"data/{symbol}-quarter.csv")
+    joined.write_text("\n".join(chunks)+"\n")
+    compare(symbol,"15m","Q1-2025",joined)
+    path=Path(f"data/{symbol}-5m-2026-04.csv")
+    download(symbol,"5m","2026-04",path,native=True)
+    compare(symbol,"5m","2026-04",path)

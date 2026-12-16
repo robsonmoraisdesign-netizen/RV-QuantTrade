@@ -6,3 +6,4 @@ pub mod research;
 pub mod models;
 pub mod market;
 pub mod dashboard;
+pub mod dynamic;

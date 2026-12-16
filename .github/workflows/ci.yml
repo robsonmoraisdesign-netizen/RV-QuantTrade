@@ -48,10 +48,14 @@ jobs:
         run: cargo +stable build --release --locked
       - uses: actions/checkout@v4
         with:
-          ref: 8ab4cf4f5c2d1f40959e4b4853be960be9e27301
+          ref: 07eac481defece58b6a14e7f242192fabfd8fb6b
           path: old
       - name: Build previous engine
         run: cargo +stable build --manifest-path old/Cargo.toml --release --locked
+      - name: Browser check
+        run: |
+          python -m pip install playwright
+          python tools/smoke_dashboard.py target/release/rv-quanttrade --browser
       - name: Compare historical windows
         run: python tools/compare_windows.py
       - uses: actions/upload-artifact@v4

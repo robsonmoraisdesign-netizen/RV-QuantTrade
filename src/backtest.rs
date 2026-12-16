@@ -125,7 +125,7 @@ mod tests {
     use crate::data::synthetic;
     #[test]
     fn flat_price_loses_money_after_costs() {
-        let c = Candle { time: 0, open: 100.0, close: 100.0, high: 100.0, low: 100.0, volume: 1.0 };
+        let c = Candle { time: 0, open: 100.0, close: 100.0, high: 100.0, low: 100.0, volume: 1.0, flow:None };
         assert!(net_return(c, Config::default()) < 0.0);
     }
     #[test]

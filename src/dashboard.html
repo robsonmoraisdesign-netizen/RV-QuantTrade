@@ -8,18 +8,19 @@
 </style>
 </head>
 <body>
-<header><div><strong>RV QuantTrade</strong><small>0.3</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
+<header><div><strong>RV QuantTrade</strong><small>0.4</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
 <main>
 <aside>
 <div class="box"><h2>Dados de mercado</h2>
 <div class="switch" id="sources"><button data-source="binance" class="active">Binance</button><button data-source="csv">CSV</button><button data-source="demo">Demo</button></div>
 <div id="binance-fields"><div class="formrow"><div><label for="symbol">Par Spot</label><select id="symbol"><option>BTCUSDT</option><option>ETHUSDT</option><option>SOLUSDT</option><option>BNBUSDT</option></select></div><div><label for="interval">Intervalo</label><select id="interval"><option>5m</option><option selected>15m</option><option>30m</option><option>1h</option><option>4h</option><option>1d</option></select></div></div>
 <div class="field"><label for="start">Início UTC</label><input type="date" id="start"></div><div class="field"><label for="end">Fim UTC (exclusivo)</label><input type="date" id="end"></div><p>Entre 600 e 15.000 velas fechadas. Requer internet e curl do sistema.</p></div>
-<div id="csv-fields" class="hidden"><label for="csv">Arquivo OHLCV</label><input id="csv" type="file" accept=".csv,text/csv"><p>CSV Spot Binance original de 12 colunas sem cabeçalho ou OHLCV de 6 colunas com cabeçalho. Use um par por arquivo.</p></div>
+<div id="csv-fields" class="hidden"><label for="csv">Arquivo OHLCV</label><input id="csv" type="file" multiple accept=".csv,text/csv"><p>CSV Spot Binance original de 12 colunas sem cabeçalho ou OHLCV de 6 colunas com cabeçalho. Selecione meses consecutivos do mesmo par e intervalo. Máximo de 64 MB.</p></div>
 <div id="demo-fields" class="hidden"><p>1.500 velas fictícias para testar o programa, não para medir rentabilidade real.</p></div>
 </div>
 <div class="box"><h2>Parâmetros de simulação</h2>
-<div class="field"><label for="group">Velas por operação</label><select id="group"><option value="1">1 · intervalo original</option><option value="4">4 · 15 min vira 1 h</option><option value="16">16 · 15 min vira 4 h</option></select><p>O treino precisa de pelo menos 600 velas após agrupar.</p></div>
+<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Saída dinâmica · 0.4</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 5 ou 15 min. Até 4 h por posição, com revisão a cada vela.</p></div>
+<div id="classic" class="field hidden"><label for="group">Velas por operação</label><select id="group"><option value="1">1 · intervalo original</option><option value="4">4 · 15 min vira 1 h</option><option value="16">16 · 15 min vira 4 h</option></select><p>O treino precisa de pelo menos 600 velas após agrupar.</p></div>
 <div class="field"><label for="capital">Capital (moeda de cotação)</label><input type="number" id="capital" value="100" min=".01" step=".01"></div>
 <div class="formrow"><div><label for="fraction">Exposição (%)</label><input type="number" id="fraction" value="10" min=".01" max="100" step=".01"></div><div><label for="min_order">Ordem mínima</label><input type="number" id="min_order" value="5" min=".01" step=".01"></div></div>
 <div class="formrow"><div><label for="fee">Taxa/lado (%)</label><input type="number" id="fee" value=".10" min="0" max="9.99" step=".01"></div><div><label for="slippage">Slippage/lado (%)</label><input type="number" id="slippage" value=".05" min="0" max="9.99" step=".01"></div></div>
@@ -35,7 +36,9 @@
 <div class="box metric"><span>Operações executadas</span><strong id="trades">—</strong></div>
 <div class="box metric"><span>Drawdown máximo</span><strong id="dd">—</strong></div>
 </div>
-<div class="box chartbox"><h2>Patrimônio por janela de teste</h2><div id="chartempty" class="empty">O gráfico será preenchido após a primeira pesquisa.</div><canvas id="chart" class="hidden" aria-label="Evolução de patrimônio em simulação"></canvas><div id="legend" class="legend hidden"><span><i style="background:#64d8be"></i>Seleção walk-forward</span><span><i style="background:#76a7ff"></i>Operar sempre</span><span><i style="background:#a7b0bf"></i>Caixa</span></div></div>
+<div id="dyn" class="box hidden"><h2>Saída dinâmica</h2><p id="context"></p><div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Saldo</th><th>Retorno</th><th>Operações</th><th>Vitórias</th><th>Duração média</th><th>Drawdown</th></tr></thead><tbody id="books"></tbody></table></div>
+ <h2 style="margin-top:22px">Períodos positivos sem nova entrada</h2><p id="miss"></p><div id="why"></div><button id="missing">Exportar períodos em CSV</button></div>
+ <div class="box chartbox"><h2>Patrimônio por janela de teste</h2><div id="chartempty" class="empty">O gráfico será preenchido após a primeira pesquisa.</div><canvas id="chart" class="hidden" aria-label="Evolução de patrimônio em simulação"></canvas><div id="legend" class="legend hidden"><span><i style="background:#64d8be"></i>Seleção walk-forward</span><span><i style="background:#76a7ff"></i>Operar sempre</span><span><i style="background:#a7b0bf"></i>Caixa</span></div></div>
 <div class="box"><h2>Comparação dos modelos</h2><div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Retorno</th><th>Saldo final</th><th>Trades</th><th>Precisão*</th><th>Recall*</th><th>Brier</th><th>Fator lucro</th><th>Drawdown</th></tr></thead><tbody id="models"><tr><td colspan="9" class="muted">Aguardando resultados.</td></tr></tbody></table></div><p>* Métricas dos sinais emitidos; as ordens podem ser bloqueadas pelo gerenciamento de risco.</p></div>
 <div class="box"><h2>Validação cronológica</h2><div id="folds" class="folds"><p>Quatro janelas de teste sem sobreposição.</p></div></div>
 <div class="box"><h2>Decisões de validação</h2><p id="summary"></p><div id="audit"></div></div>
@@ -58,17 +61,46 @@ const fmt=(n,d=2)=>n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFrac
 const pct=n=>n===null?'—':fmt(n*100)+'%';
 const num=n=>n===null?'—':fmt(n,3);
 const val=id=>{const x=el(id); if(!x.checkValidity()||x.value==='')throw Error('Confira o campo '+x.previousElementSibling.textContent); return Number(x.value);};
+el('mode').onchange=()=>{const dyn=el('mode').value==='dynamic';el('classic').classList.toggle('hidden',dyn);el('hint').classList.toggle('hidden',!dyn)};
+function dynamicReport(r){
+ el('context').textContent=(r.flow?'Fluxo agressor e contagem de negócios disponíveis.':'Sem fluxo agressor. Usando preços e volume.')+' Dados de '+r.step_ms/60000+' min. O comparativo usa a mesma exposição inicial e o mesmo limite de perda.';
+ const books=el('books');books.replaceChildren();
+ for(const s of r.results){
+ const tr=books.insertRow();
+ for(const v of [s.name,fmt(s.equity,4),pct(s.equity/r.initial-1),s.trades,s.wins,s.trades?fmt(s.bars_held*r.step_ms/60000/s.trades,1)+' min':'—',pct(s.drawdown)])tr.insertCell().textContent=v;
+ }
+ const counts={};for(const m of r.missed)counts[m.reason]=(counts[m.reason]||0)+1;
+ el('why').replaceChildren();
+ for(const [k,v] of Object.entries(counts)){const p=document.createElement('p');p.textContent=k+' · '+v;el('why').append(p);}
+ el('miss').textContent=r.missed.length+' de '+r.positive_4h+' períodos de 4 h positivos após custos ficaram sem nova entrada. Os períodos se sobrepõem e incluem posições já abertas. Diagnóstico retrospectivo.';
+ el('missing').disabled=!r.missed.length;
+ el('missing').onclick=()=>exportRows(r.missed,'rv-periodos.csv');
+ el('ledger').replaceChildren();
+ for(const t of r.ledger.slice(0,100)){
+ const tr=el('ledger').insertRow();
+ for(const v of [new Date(t.open_time).toISOString().slice(0,16).replace('T',' '),t.reason+' · '+t.bars*r.step_ms/60000+' min',fmt(t.stake,4),fmt(t.cost_impact,5),fmt(t.pnl,5),fmt(t.equity,5)])tr.insertCell().textContent=v;
+ }
+ el('limit').textContent=r.ledger.length?'Até 100 saídas na tela. O CSV contém todas.':'Nenhuma posição aberta no teste.';
+ el('download').disabled=!r.ledger.length;
+}
 function render(r){
- diagnostics(r);current=r;el('export').disabled=false;const s=r.results[5];
+ const dyn=r.mode==='dynamic';el('dyn').classList.toggle('hidden',!dyn);
+ for(const key of ['models','audit'])el(key).closest('.box').classList.toggle('hidden',dyn);
+ el('ledger').closest('table').querySelectorAll('th')[1].textContent=dyn?'Saída e duração':'Modelo';
+ const legend=el('legend').querySelectorAll('span');
+ (dyn?['Saída dinâmica','Saída em 4 h','Comprar e manter']:['Seleção walk-forward','Operar sempre','Caixa']).forEach((name,i)=>legend[i].lastChild.textContent=name);
+ if(dyn){dynamicReport(r);for(const s of r.results)s.return=s.equity/r.initial-1;}
+
+ if(!dyn)diagnostics(r);current=r;el('export').disabled=false;const s=r.results[dyn?0:5];
  el('equity').textContent=fmt(s.equity,4);el('ret').textContent=pct(s.return);el('ret').className=s.return>0?'good':s.return<0?'bad':'muted';
  el('trades').textContent=s.trades;el('dd').textContent=pct(s.drawdown);
  el('dataset').textContent=datasetLabel+' · '+r.candles+' velas · teste: '+new Date(r.first_test).toISOString().slice(0,10)+' a '+new Date(r.last_test).toISOString().slice(0,10);
  if(currentSource==='demo')el('dataset').textContent='Dados FICTÍCIOS · '+r.candles+' velas';
- const body=el('models');body.replaceChildren();
+ if(!dyn){const body=el('models');body.replaceChildren();
  r.results.forEach((x,i)=>{const tr=document.createElement('tr');if(i===5)tr.className='selected';
  [x.name,pct(x.return),fmt(x.equity,4),x.trades,pct(x.precision),pct(x.recall),num(x.brier),num(x.profit_factor),pct(x.drawdown)].forEach((v,j)=>{const td=document.createElement('td');td.textContent=v;if(j===1)td.className=x.return>0?'good':x.return<0?'bad':'';tr.append(td)});body.append(tr)});
- const folds=el('folds');folds.replaceChildren();
- r.folds.forEach((f,i)=>{const box=document.createElement('div');box.className='fold';for(const [tag,text] of [['small','Janela '+(i+1)],['b',f.selected],['small','Resultado: '+fmt(f.delta,4)],['small','Treino: '+f.train],['small','Validação: '+f.validation],['small','Teste: '+f.test],['small','Limiar: '+(f.threshold===null?'não operar':fmt(f.threshold,4))]]){const n=document.createElement(tag);n.textContent=text;box.append(n)}folds.append(box)});
+ } const folds=el('folds');folds.replaceChildren();
+ r.folds.forEach((f,i)=>{const box=document.createElement('div');box.className='fold';for(const [tag,text] of dyn?[['small','Janela '+(i+1)],['b',fmt(f.equity,4)],['small',f.entries+' entradas'],['small',f.test+' velas']]:[['small','Janela '+(i+1)],['b',f.selected],['small','Resultado: '+fmt(f.delta,4)],['small','Treino: '+f.train],['small','Validação: '+f.validation],['small','Teste: '+f.test],['small','Limiar: '+(f.threshold===null?'não operar':fmt(f.threshold,4))]]){const n=document.createElement(tag);n.textContent=text;box.append(n)}folds.append(box)});
  el('chartempty').classList.add('hidden');el('chart').classList.remove('hidden');el('legend').classList.remove('hidden');draw();
 }
 function diagnostics(r){
@@ -93,15 +125,16 @@ function diagnostics(r){
  el('limit').textContent=r.ledger.length?'Mostrando até 100 operações. O CSV inclui todas.':'Nenhuma operação executada. Consulte as decisões de validação.';
  el('download').disabled=!r.ledger.length;
 }
-el('download').onclick=()=>{
- const rows=current.ledger,cols=Object.keys(rows[0]);
+el('download').onclick=()=>exportRows(current.ledger,'rv-operacoes.csv');
+function exportRows(rows,filename){
+ const cols=Object.keys(rows[0]);
  const text=[cols.join(','),...rows.map(t=>cols.map(k=>t[k]).join(','))].join('\n');
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download='rv-operacoes.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 function draw(){
  if(!current)return;const c=el('chart'),w=c.clientWidth,h=c.clientHeight;if(w<10)return;
  const scale=window.devicePixelRatio||1;c.width=w*scale;c.height=h*scale;const ctx=c.getContext('2d');ctx.scale(scale,scale);
- const series=[current.results[5],current.results[6],current.results[7]],colors=['#64d8be','#76a7ff','#a7b0bf'];
+ const series=current.mode==='dynamic'?current.results:[current.results[5],current.results[6],current.results[7]],colors=['#64d8be','#76a7ff','#a7b0bf'];
  const vals=series.flatMap(x=>x.points);let lo=Math.min(...vals),hi=Math.max(...vals),pad=Math.max((hi-lo)*.12,current.initial*.002);lo-=pad;hi+=pad;
  const x=i=>64+i*(w-82)/4,y=v=>10+(hi-v)*(h-40)/(hi-lo);ctx.font='11px Segoe UI';ctx.lineWidth=1;
  for(let k=0;k<=4;k++){let v=lo+(hi-lo)*k/4;ctx.strokeStyle='#303949';ctx.beginPath();ctx.moveTo(64,y(v));ctx.lineTo(w-18,y(v));ctx.stroke();ctx.fillStyle='#9caabd';ctx.fillText(fmt(v,2),3,y(v)+4)}
@@ -110,15 +143,20 @@ function draw(){
 }
 window.addEventListener('resize',draw);
 el('run').addEventListener('click',async()=>{
- const button=el('run'), message=el('message');button.disabled=true;el('export').disabled=true;message.className='working';message.textContent='Carregando dados e treinando cinco modelos...';
+ const button=el('run'), message=el('message');button.disabled=true;el('export').disabled=true;message.className='working';message.textContent='Carregando dados e avaliando janelas...';
  try{
- const q=new URLSearchParams({group:el('group').value,capital:val('capital'),fraction:val('fraction')/100,min_order:val('min_order'),fee:val('fee')/100,slippage:val('slippage')/100,drawdown:val('drawdown')/100});
+ const q=new URLSearchParams({mode:el('mode').value,group:el('group').value,capital:val('capital'),fraction:val('fraction')/100,min_order:val('min_order'),fee:val('fee')/100,slippage:val('slippage')/100,drawdown:val('drawdown')/100});
  let body='', label=''; const activeSource=source; for(const b of document.querySelectorAll('[data-source]'))b.disabled=true;
  if(activeSource==='binance'){
  const a=Date.parse(el('start').value+'T00:00:00Z'),b=Date.parse(el('end').value+'T00:00:00Z');
  if(!Number.isFinite(a)||!Number.isFinite(b)||b<=a)throw Error('Escolha datas válidas.');
  q.set('symbol',el('symbol').value);q.set('interval',el('interval').value);q.set('start',a);q.set('end',b);label=el('symbol').value+' '+el('interval').value;
- }else if(activeSource==='csv'){const file=el('csv').files[0];if(!file)throw Error('Selecione um CSV.');if(file.size>8e6)throw Error('CSV muito grande.');body=await file.text();label=file.name;}else{label='Demo';}
+ }else if(activeSource==='csv'){const files=Array.from(el('csv').files);
+ if(!files.length)throw Error('Selecione um CSV.');
+ if(files.reduce((a,f)=>a+f.size,0)>64e6)throw Error('Limite de 64 MB.');
+ const names=files.map(f=>f.name.match(/^([a-z0-9]+-\d+[mhd])-\d{4}-\d{2}\.csv$/i)?.[1]?.toUpperCase());
+ if(files.length>1&&(names.includes(undefined)||new Set(names).size!==1))throw Error('Use nomes originais do mesmo par e intervalo, como BTCUSDT-15m-2025-01.csv.');
+ body=(await Promise.all(files.map(f=>f.text()))).join('\n---RVFILE---\n');label=files.map(f=>f.name).sort().join(', ');}else{label='Demo';}
  for(const b of document.querySelectorAll('[data-source]'))b.disabled=true;
  const response=await fetch('/api/'+activeSource+'?'+q.toString(),{method:'POST',headers:{'Content-Type':'text/plain'},body});
  const result=await response.json();if(!response.ok)throw Error(result.error||'Falha na pesquisa.');

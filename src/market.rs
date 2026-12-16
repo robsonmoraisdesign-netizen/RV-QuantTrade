@@ -22,7 +22,7 @@ fn parse_page(input:&str)->Result<Vec<(u64,String,u64)>,String>{
         for x in &f {if !x.parse::<f64>().is_ok_and(|n|n.is_finite()){return Err("Invalid kline value".into());}}
         let open:u64=f[0].parse().map_err(|_|"Invalid opening timestamp")?;
         let closing:u64=f[6].parse().map_err(|_|"Invalid closing timestamp")?;
-        rows.push((open,f[..6].join(","),closing));
+        rows.push((open,f.join(","),closing));
         cursor=tail[close+1..].trim_start();
         if cursor.is_empty(){break;}
         cursor=cursor.strip_prefix(',').ok_or("Invalid kline separator")?;
@@ -37,7 +37,7 @@ pub fn download(symbol:&str,interval:&str,start:u64,end:u64)->Result<Vec<Candle>
     if end>=now.saturating_sub(5_000)||start>=end||start%step!=0||end%step!=0{return Err("Choose a past UTC-aligned range".into());}
     let count=(end-start)/step;
     if count<600||count>MAX_CANDLES as u64{return Err(format!("Range must contain 600 to {MAX_CANDLES} candles"));}
-    let mut csv=String::from(HEADER);let mut cursor=start;
+    let mut csv=String::new();let mut cursor=start;
     while cursor<end{
         let url=format!("https://data-api.binance.vision/api/v3/klines?symbol={symbol}&interval={interval}&startTime={cursor}&endTime={}&limit=1000",end-1);
         let exe=if cfg!(windows){"curl.exe"}else{"curl"};
@@ -66,7 +66,7 @@ mod tests{
     use super::*;
     #[test]fn parses_documented_array(){
         let s=r#"[[0,"100","102","99","101","3",59999,"300",2,"1","100","0"], [60000,"101","103","100","102","3",119999,"300",2,"1","100","0"]]"#;
-        let page=parse_page(s).unwrap();assert_eq!(page.len(),2);assert_eq!(page[0].1,"0,100,102,99,101,3");
+        let page=parse_page(s).unwrap();assert_eq!(page.len(),2);assert_eq!(page[0].1,"0,100,102,99,101,3,59999,300,2,1,100,0");
         assert!(parse_page(r#"{"code":-1}"#).is_err());
     }
     #[test]fn fails_bad_ranges(){assert!(download("BAD&x","15m",0,900000).is_err());}
