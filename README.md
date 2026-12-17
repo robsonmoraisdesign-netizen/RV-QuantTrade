@@ -12,7 +12,7 @@ O controle Dinâmica 0.4 usa as entradas originais sem os novos filtros. As alte
 
 O gráfico de operação liga abertura de entrada, fechamentos e saída em pontos igualmente espaçados. As excursões favorável e adversa usam máximas e mínimas das barras mantidas e o preço de saída. Diagnósticos são retrospectivos. Alcançar um preço máximo não assegura execução nesse preço. No JSON, ledger contém a estratégia principal e comparison_ledgers segue a ordem das demais linhas. O CSV exclui o vetor path.
 
-O CI baixa arquivos mensais oficiais de 2022 a 2025 para BTC e ETH. A primeira metade é histórico inicial e a segunda é avaliada em quatro blocos com treino crescente. Abril de 2026 em 5 min é outro teste independente, também dividido ao meio. O CI verifica o controle contra o binário compilado da 0.4 e reconcilia saldos. Essas amostras incluem períodos já explorados. Resultados de pesquisa não são uma validação prospectiva.
+O CI baixa arquivos mensais oficiais para BTC e ETH em dois períodos separados de 15 min (jan/2022 a fev/2023 e abr/2023 a dez/2025). Março/2023 foi excluído dos dois pares por intervalo irregular no BTC. Cada período reinicia o modelo e o saldo. A primeira metade é histórico inicial e a segunda é avaliada em quatro blocos com treino crescente. Abril de 2026 em 5 min é outro teste independente, também dividido ao meio. O CI verifica o controle contra o binário compilado da 0.4 e reconcilia saldos. Essas amostras incluem períodos já explorados. Resultados de pesquisa não são uma validação prospectiva.
 
 ## Histórico de uso do painel e versões anteriores
 
@@ -30,7 +30,7 @@ A entrada exige previsão de quatro horas positiva após custos, com uma única 
 
 O controle de quatro horas segue a mesma regra de entrada com saída no prazo. Comprar e manter usa a mesma fração inicial, sujeito à mesma suspensão. Os pontos no gráfico são saldos marcados ao fim de cada janela. O JSON inclui configurações e histórico da saída dinâmica. Os dois CSVs exportam operações e períodos de quatro horas positivos sem entrada. Esses períodos retrospectivos se sobrepõem, incluem posições já abertas e não podem ser somados como lucro disponível. Os intervalos finais sem quatro horas completas não entram nesse diagnóstico.
 
-O CI compara as duas versões por mês e no primeiro trimestre agregado de 2025 (15 min), além de abril de 2026 (5 min), para BTCUSDT e ETHUSDT. O trimestre reutiliza os meses individuais. Os testes não comprovam rentabilidade.
+Na versão 0.4, o CI comparava as duas versões por mês e no primeiro trimestre agregado de 2025 (15 min), além de abril de 2026 (5 min), para BTCUSDT e ETHUSDT. O trimestre reutiliza os meses individuais. Os testes não comprovam rentabilidade.
 
 ## Histórico da versão 0.3 e modo clássico
 

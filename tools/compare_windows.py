@@ -1,4 +1,5 @@
 """Verified multiyear Spot comparison. Never access user accounts."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import subprocess
 import time
@@ -28,22 +29,26 @@ def compare(symbol,interval,label,path):
             assert all(len(t["path"])==t["bars"]+2 and abs(t["gross"]-t["cost_impact"]-t["pnl"])<1e-8 for t in ledger)
             print("EVAL",symbol,interval,label,s["name"],s["trades"],s["wins"],round(s["equity"],5),round(s["drawdown"],6),round(sum(t["cost_impact"] for t in ledger),5),flush=True)
 
-for symbol in ["BTCUSDT","ETHUSDT"]:
-    combined=Path(symbol+"-2022-2025.csv")
-    with combined.open("w") as file:
-        for year in range(2022,2026):
-            for m in range(1,13):
-                month=f"{year}-{m:02d}"
-                path=Path(f"data/{symbol}-15m-{month}.csv")
-                for attempt in range(3):
-                    try:
-                        download(symbol,"15m",month,path,native=True)
-                        break
-                    except OSError:
-                        if attempt==2:raise
-                        time.sleep(2**attempt)
-                file.write(path.read_text().strip()+"\n")
-    compare(symbol,"15m","2022-2025",combined)
-    path=Path(f"data/{symbol}-5m-2026-04.csv")
-    download(symbol,"5m","2026-04",path,native=True)
-    compare(symbol,"5m","2026-04",path)
+
+def fetch(item):
+    symbol,interval,month=item
+    path=Path(f"data/{symbol}-{interval}-{month}.csv")
+    for attempt in range(4):
+        try:
+            download(symbol,interval,month,path,native=True)
+            return path
+        except OSError:
+            if attempt==3:raise
+            time.sleep(2**attempt)
+
+# March 2023 failed the BTC interval check. Keep both markets aligned.
+months=[f"{year}-{m:02d}" for year in range(2022,2026) for m in range(1,13)]
+with ThreadPoolExecutor(max_workers=4) as pool:
+    for symbol in ["BTCUSDT","ETHUSDT"]:
+        for label,period in [("202201-202302",months[:14]),("202304-202512",months[15:])]:
+            combined=Path(f"{symbol}-{label}.csv")
+            with combined.open("w") as file:
+                for path in pool.map(fetch,[(symbol,"15m",month) for month in period]):
+                    file.write(path.read_text().strip()+"\n")
+            compare(symbol,"15m",label,combined)
+        compare(symbol,"5m","2026-04",fetch((symbol,"5m","2026-04")))
