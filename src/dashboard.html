@@ -8,9 +8,14 @@
 </style>
 </head>
 <body>
-<header><div><strong>RV QuantTrade</strong><small>0.7.0</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
+<header><div><strong>RV QuantTrade</strong><small>0.8.0</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
 <main>
 <aside><p id="message" role="status">Nenhuma ordem real será enviada.</p>
+<div class="box"><h2>Operações rápidas</h2>
+<label for="fastDays">Dias completos de teste · 1 min</label>
+<select id="fastDays"><option>1</option><option>3</option><option selected>7</option></select>
+<p>BTC, ETH, SOL, BNB, XRP e DOGE contra USDT. Mais 3 dias de histórico. Cada par usa uma conta simulada própria. Requer internet e curl.</p>
+<button id="quick" class="primary full">Simular 6 pares · 1 min</button></div>
 <div class="box"><h2>Comparação automática</h2>
 <label for="autoDays">Dias completos de teste</label>
 <select id="autoDays"><option>1</option><option>7</option><option selected>30</option><option>90</option></select>
@@ -18,14 +23,14 @@
 <button class="primary full" id="both">Simular BTC + ETH</button></div>
 <div class="box"><h2>Dados de mercado</h2>
 <div class="switch" id="sources"><button data-source="binance" class="active">Binance</button><button data-source="csv">CSV</button><button data-source="demo">Demo</button></div>
-<div id="binance-fields"><div class="formrow"><div><label for="symbol">Par Spot</label><select id="symbol"><option>BTCUSDT</option><option>ETHUSDT</option><option>SOLUSDT</option><option>BNBUSDT</option></select></div><div><label for="interval">Intervalo</label><select id="interval"><option>5m</option><option selected>15m</option><option>30m</option><option>1h</option><option>4h</option><option>1d</option></select></div></div>
+<div id="binance-fields"><div class="formrow"><div><label for="symbol">Par Spot</label><select id="symbol"><option>BTCUSDT</option><option>ETHUSDT</option><option>SOLUSDT</option><option>BNBUSDT</option><option>XRPUSDT</option><option>DOGEUSDT</option></select></div><div><label for="interval">Intervalo</label><select id="interval"><option>1m</option><option>5m</option><option selected>15m</option><option>30m</option><option>1h</option><option>4h</option><option>1d</option></select></div></div>
 <div class="field"><label for="start">Início UTC</label><input type="date" id="start"></div><div class="field"><label for="end">Fim UTC (exclusivo)</label><input type="date" id="end"></div><p>Entre 600 e 15.000 velas fechadas. Requer internet e curl do sistema.</p></div>
 <div id="csv-fields" class="hidden"><label for="csv">Arquivo OHLCV</label><input id="csv" type="file" multiple accept=".csv,text/csv"><p>CSV Spot Binance original de 12 colunas sem cabeçalho ou OHLCV de 6 colunas com cabeçalho. Selecione meses consecutivos do mesmo par e intervalo. Máximo de 64 MB.</p></div>
 <div id="demo-fields" class="hidden"><p>1.500 velas fictícias para testar o programa, não para medir rentabilidade real.</p></div>
 </div>
 <div class="box"><h2>Parâmetros de simulação</h2>
-<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.7.0</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 5 ou 15 min. Principal até 4 h. Duas alternativas testam 24 h.</p></div>
-<div class="field" id="duration"><label for="days">Teste no histórico selecionado</label><select id="days"><option value="">Segunda metade</option><option value="1">Último dia</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select><p>Reserve pelo menos 300 velas anteriores para treino.</p></div><div id="classic" class="field hidden"><label for="group">Velas por operação</label><select id="group"><option value="1">1 · intervalo original</option><option value="4">4 · 15 min vira 1 h</option><option value="16">16 · 15 min vira 4 h</option></select><p>O treino precisa de pelo menos 600 velas após agrupar.</p></div>
+<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.8.0</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 1, 5 ou 15 min. Principal até 4 h. Duas alternativas testam 24 h.</p></div>
+<div class="field" id="duration"><label for="days">Teste no histórico selecionado</label><select id="days"><option value="">Segunda metade</option><option value="1">Último dia</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select><p>Reserve 580 velas anteriores em 1 min ou 300 nos demais intervalos.</p></div><div id="classic" class="field hidden"><label for="group">Velas por operação</label><select id="group"><option value="1">1 · intervalo original</option><option value="4">4 · 15 min vira 1 h</option><option value="16">16 · 15 min vira 4 h</option></select><p>O treino precisa de pelo menos 600 velas após agrupar.</p></div>
 <div class="field"><label for="capital">Capital (moeda de cotação)</label><input type="number" id="capital" value="100" min=".01" step=".01"></div>
 <div class="formrow"><div><label for="fraction">Exposição (%)</label><input type="number" id="fraction" value="10" min=".01" max="100" step=".01"></div><div><label for="min_order">Ordem mínima</label><input type="number" id="min_order" value="5" min=".01" step=".01"></div></div>
 <div class="formrow"><div><label for="fee">Taxa/lado (%)</label><input type="number" id="fee" value=".10" min="0" max="9.99" step=".01"></div><div><label for="slippage">Slippage/lado (%)</label><input type="number" id="slippage" value=".05" min="0" max="9.99" step=".01"></div></div>
@@ -42,13 +47,17 @@
 <div class="box metric"><span>Drawdown máximo</span><strong id="dd">—</strong></div>
 </div>
 <div id="batch" class="box hidden"><h2>Comparação automática · contas separadas</h2><div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Operações BTC</th><th>Retorno BTC</th><th>Operações ETH</th><th>Retorno ETH</th></tr></thead><tbody id="pairs"></tbody></table></div><label for="pair">Ver detalhes e indicadores do par</label><select id="pair"></select></div>
+<div id="fastCard" class="box hidden"><h2>Operações de até 15 minutos</h2><p id="breakEven"></p>
+<div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Trades</th><th>Vitórias</th><th>Líquido</th><th>Custos</th><th>Minutos por trade</th><th>Queda máxima</th></tr></thead><tbody id="quickRows"></tbody></table></div>
+<details open><summary>Decisões do seletor adaptativo</summary><p id="skips"></p><button id="saveSelector">Exportar decisões por bloco</button></details>
+<p>O seletor avalia impulso, recuperação ou espera. As contas de sete dias precisam de histórico suficiente. O gráfico e a auditoria de 4 h abaixo continuam referentes aos controles originais.</p></div>
 <div id="dyn" class="box hidden"><h2>Saída dinâmica</h2><p id="period"></p><p id="assessment"></p><p id="context"></p><div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Saldo</th><th>Retorno</th><th>Operações</th><th>Vitórias</th><th>Duração média</th><th>Drawdown</th><th>Custos</th><th>Tempo exposto</th><th>Op./semana</th><th>Blocos positivos</th><th>Excesso sobre manter (p.p.)</th><th>Saldo sem maior ganho*</th></tr></thead><tbody id="books"></tbody></table></div>
  <p>* Subtrai o maior ganho líquido sem recalcular o tamanho das outras operações. É uma medida de concentração. O caixa mantém o capital inicial.</p>
  <details><summary>Como funcionam as três novas estratégias?</summary>
  <p>Tendência de 7 dias · verifica diariamente se a alta semanal cobriu os custos. Sai quando a variação semanal fica nula ou negativa.</p>
  <p>Rompimento de 7 dias · entra acima da máxima anterior de sete dias e sai abaixo da mínima anterior de 48 horas.</p>
  <p>Reversão de 24 h · entra dois desvios abaixo da média diária e sai no retorno à média ou após 24 h. As três usam velas fechadas e podem aguardar histórico suficiente.</p></details>
- <h2 style="margin-top:22px">Auditoria das decisões · estratégia principal</h2>
+ <h2 style="margin-top:22px">Auditoria das decisões · dinâmica filtrada de 4 h</h2>
 <p>Uma linha por motivo e bloco de teste. Cada vela conta uma vez, pelo primeiro motivo aplicável. O retorno hipotético de 4 h inclui custos e pode diferir da saída dinâmica. Janelas sobrepostas não podem ser somadas. Compare o erro absoluto médio do modelo com o de prever retorno líquido zero. Menor é melhor.</p>
 <div class="tablewrap"><table><thead><tr><th>Bloco</th><th>Decisão</th><th>Total</th><th>Sem 4 h</th><th>Positivas</th><th>Negativas</th><th>Neutras</th><th>% positivas</th><th>Previsão média</th><th>Realizado médio</th><th>Erro modelo</th><th>Erro zero</th></tr></thead><tbody id="decisions"></tbody></table></div>
 <button id="auditCsv">Exportar auditoria em CSV</button>
@@ -63,9 +72,9 @@
 </div>
 <div class="box chartbox"><h2>Patrimônio por janela de teste</h2><div id="chartempty" class="empty">O gráfico será preenchido após a primeira pesquisa.</div><canvas id="chart" class="hidden" aria-label="Evolução de patrimônio em simulação"></canvas><div id="legend" class="legend hidden"><span><i style="background:#64d8be"></i>Seleção walk-forward</span><span><i style="background:#76a7ff"></i>Operar sempre</span><span><i style="background:#a7b0bf"></i>Caixa</span></div></div>
 <div class="box"><h2>Comparação dos modelos</h2><div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Retorno</th><th>Saldo final</th><th>Trades</th><th>Precisão*</th><th>Recall*</th><th>Brier</th><th>Fator lucro</th><th>Drawdown</th></tr></thead><tbody id="models"><tr><td colspan="9" class="muted">Aguardando resultados.</td></tr></tbody></table></div><p>* Métricas dos sinais emitidos; as ordens podem ser bloqueadas pelo gerenciamento de risco.</p></div>
-<div class="box"><h2>Validação cronológica</h2><div id="folds" class="folds"><p>Quatro janelas de teste sem sobreposição.</p></div></div>
+<div class="box"><h2>Validação cronológica</h2><p id="foldNote"></p><div id="folds" class="folds"><p>Quatro janelas de teste sem sobreposição.</p></div></div>
 <div class="box"><h2>Decisões de validação</h2><p id="summary"></p><div id="audit"></div></div>
-<div class="box"><div class="top"><h2>Operações da estratégia principal</h2><button id="download" disabled>Baixar CSV</button></div><div class="tablewrap"><table><thead><tr><th>Abertura UTC</th><th>Modelo</th><th>Posição</th><th>Custos</th><th>Resultado</th><th>Saldo</th></tr></thead><tbody id="ledger"></tbody></table></div><p id="limit"></p></div>
+<div class="box"><div class="top"><h2>Operações do controle original</h2><button id="download" disabled>Baixar CSV</button></div><div class="tablewrap"><table><thead><tr><th>Abertura UTC</th><th>Modelo</th><th>Posição</th><th>Custos</th><th>Resultado</th><th>Saldo</th></tr></thead><tbody id="ledger"></tbody></table></div><p id="limit"></p></div>
 <div class="notice">Pesquisa experimental. Custos e preenchimentos são aproximados; resultados históricos ou fictícios não garantem resultados futuros. Não há acesso à conta, chaves de API ou ordens reais.</div>
 </div>
 </main>
@@ -88,7 +97,7 @@ el('mode').onchange=()=>{const dyn=el('mode').value==='dynamic';el('duration').c
 function inspectReport(r){
  const select=el('variant'),filter=el('filter'),which=el('which');
  select.replaceChildren(...r.results.map((s,i)=>new Option(s.name+' ('+s.trades+')',i)));
- select.value=String(Math.max(0,r.results.findIndex(s=>s.trades>0)));
+ select.value=isFast(r)?"16":String(Math.max(0,r.results.findIndex(s=>s.trades>0)));
  filter.value='all';
  let trades=[];
  function trace(){
@@ -112,7 +121,7 @@ function inspectReport(r){
   a.forEach((v,i)=>{if(i)ctx.lineTo(x(i),y(v));else ctx.moveTo(x(i),y(v));});ctx.stroke();
   for(const i of [0,a.length-1]){ctx.fillStyle=i?'#ffbf80':'#64d8be';ctx.beginPath();ctx.arc(x(i),y(a[i]),5,0,Math.PI*2);ctx.fill();}
   ctx.fillStyle='#bdcada';ctx.fillText('Compra '+fmt(t.open,4),12,207);ctx.textAlign='right';ctx.fillText('Venda '+fmt(t.close,4),w-10,207);
-  el('detail').textContent=t.regime+' · '+t.reason+' · '+t.bars*r.step_ms/60000+' min · bruto '+fmt(t.gross,5)+' · custos '+fmt(t.cost_impact,5)+' · líquido '+fmt(t.pnl,5)+' · melhor variação '+pct(t.mfe)+' · pior '+pct(t.mae)+' · '+t.diagnosis+'.';
+  el('detail').textContent=(t.entry_signal?t.entry_signal+' · '+t.entry_reason+' · alvo '+pct(t.target_net)+' · limite '+pct(t.stop_net)+' · ':'')+t.regime+' · '+t.reason+' · '+t.bars*r.step_ms/60000+' min · bruto '+fmt(t.gross,5)+' · custos '+fmt(t.cost_impact,5)+' · líquido '+fmt(t.pnl,5)+' · melhor variação '+pct(t.mfe)+' · pior '+pct(t.mae)+' · '+t.diagnosis+'.';
  }
  function refresh(){
   const all=[r.ledger,...r.comparison_ledgers][Number(select.value)];
@@ -133,6 +142,12 @@ function inspectReport(r){
  select.onchange=filter.onchange=refresh;which.onchange=trace;refresh();
 }
 const day=86400000;
+el('interval').onchange=()=>{
+ const limit={'1m':10,'5m':52,'15m':156}[el('interval').value];
+ if(!limit)return;
+ const end=Date.parse(el('end').value);
+ if(end-Date.parse(el('start').value)>limit*day)el('start').value=new Date(end-limit*day).toISOString().slice(0,10);
+};
 function periodStats(r){
  const n=r.folds.reduce((a,f)=>a+f.test,0),end=r.last_test+r.step_ms;
  const ledgers=[r.ledger,...r.comparison_ledgers];
@@ -151,56 +166,82 @@ function periodStats(r){
 function periodView(r){
  const p=r.period, s=r.results[0],alt=r.results[5];
  el('period').textContent='Treino inicial · '+fmt(p.training_days,2)+' dias   |   Teste · '+fmt(p.test_days,2)+' dias   |   '+p.test_utc.slice(0,16).replace('T',' ')+' até '+p.end_exclusive_utc.slice(0,16).replace('T',' ')+' UTC (fim exclusivo)';
- el('assessment').textContent='Principal · '+s.trades+' operações, '+fmt(s.bars_held*r.step_ms/60000,0)+' min em posição. '+(s.trades<2?'Amostra insuficiente para avaliar recorrência. ':'')+'Sem os dois filtros adicionais, a Dinâmica 0.4 fez '+alt.trades+' operações e retornou '+pct(alt.return)+'. As alternativas usam contas independentes. Previsão 24 h e 24 h filtrada usam saída em um dia, salvo suspensão ou fim da amostra. Exigem 100 exemplos de treino completos por bloco. Frequência semanal é uma média.';
+ el('assessment').textContent='Controle de 4 h · '+s.trades+' operações, '+fmt(s.bars_held*r.step_ms/60000,0)+' min em posição. '+(s.trades<2?'Amostra insuficiente para avaliar recorrência. ':'')+'Sem os dois filtros adicionais, a Dinâmica 0.4 fez '+alt.trades+' operações e retornou '+pct(alt.return)+'. As alternativas usam contas independentes. Previsão 24 h e 24 h filtrada usam saída em um dia, salvo suspensão ou fim da amostra. Exigem 100 exemplos de treino completos por bloco. Frequência semanal é uma média.';
 }
 let batch=[];
 function showPair(i){
  const r=batch[i];datasetLabel=r.dataset;currentSource=r.source;currentConfig=r.config;render(r);
 }
 el('pair').onchange=()=>showPair(Number(el('pair').value));
+const fastPairs=['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT'];
+const isFast=r=>r.mode==='dynamic'&&r.step_ms===60000;
+function fastSummary(r){
+ const rows=el('quickRows');rows.replaceChildren();
+ const breakdown=new Map();
+ for(const a of r.selector_audit)breakdown.set(a.reason,(breakdown.get(a.reason)||0)+a.decisions);
+ el('skips').textContent=Array.from(breakdown,([k,v])=>k+' · '+v).join('   /   ');
+ const f=r.settings.fee,sl=r.settings.slippage,k=(1-f)**2*(1-sl)/(1+sl);
+ el('breakEven').textContent='Alta para empatar · '+fmt(100*(1/k-1),4)+'%   |   Para ganhar 0,1% líquido na posição · '+fmt(100*(1.001/k-1),4)+'%. Avaliação a cada '+r.step_ms/60000+' min. Alvo e limite são observados no fechamento. A execução na abertura seguinte pode ultrapassar ambos.';
+ for(const s of r.results.slice(14)){
+  const tr=rows.insertRow();
+  for(const v of [s.name,s.trades,s.wins,fmt(s.equity-r.initial,5),fmt(s.costs,5),s.trades?fmt(s.bars_held*r.step_ms/60000/s.trades,1):'—',pct(s.drawdown)])
+   tr.insertCell().textContent=v;
+ }
+ el('saveSelector').onclick=()=>exportRows(r.selector_audit,'rv-seletor.csv');
+}
 function showBatch(rows){
  batch=rows;
+ const multi=isFast(rows[0]);
  el('batch').classList.toggle('hidden',rows.length<2);
  el('pair').replaceChildren(...rows.map((r,i)=>new Option(r.dataset,i)));
- el('pairs').replaceChildren();
- if(rows.length===2){
+ const body=el('pairs');body.replaceChildren();
+ const head=body.closest('table').tHead.rows[0];head.replaceChildren();
+ for(const label of (multi?['Par','Impulso','Recuperação','Seletor','Operações do seletor','Custos do seletor','Queda do seletor','Manter']:['Estratégia','Operações BTC','Retorno BTC','Operações ETH','Retorno ETH'])){
+  const th=document.createElement('th');th.textContent=label;head.append(th);
+ }
+ if(multi){
+  for(const r of rows){
+   const s=r.results[16],tr=body.insertRow();
+   for(const v of [r.config.symbol,pct(r.results[14].return),pct(r.results[15].return),pct(s.return),s.trades,fmt(s.costs,4),pct(s.drawdown),pct(r.results[2].return)])tr.insertCell().textContent=v;
+  }
+ }else if(rows.length===2){
   rows[0].results.forEach((s,i)=>{
-   const tr=el('pairs').insertRow();
-   const other=rows[1].results[i];
+   const tr=body.insertRow(),other=rows[1].results[i];
    for(const v of [s.name,s.trades,pct(s.return),other.trades,pct(other.return)])tr.insertCell().textContent=v;
   });
  }
  showPair(0);
 }
-el('both').onclick=async()=>{
+el('both').onclick=()=>simulate(false);
+el('quick').onclick=()=>simulate(true);
+async function simulate(fast){
  const msg=el('message');
  const controls=Array.from(document.querySelectorAll('aside button,aside input,aside select')).filter(x=>!x.disabled);
  try{
-  const days=Number(el('autoDays').value);
+  const days=Number(el(fast?'fastDays':'autoDays').value),train=fast?3:60;
   const end=Math.floor((Date.now()-60000)/day)*day;
-  const q=new URLSearchParams({mode:'dynamic',interval:'15m',days,start:end-(days+60)*day,end,capital:val('capital'),fraction:val('fraction')/100,min_order:val('min_order'),fee:val('fee')/100,slippage:val('slippage')/100,drawdown:val('drawdown')/100});
+  const q=new URLSearchParams({mode:'dynamic',interval:fast?'1m':'15m',days,start:end-(days+train)*day,end,capital:val('capital'),fraction:val('fraction')/100,min_order:val('min_order'),fee:val('fee')/100,slippage:val('slippage')/100,drawdown:val('drawdown')/100});
   controls.forEach(x=>x.disabled=true);
-  const rows=[],errors=[];
-  for(const symbol of ['BTCUSDT','ETHUSDT']){
-   msg.className='working';msg.textContent='Baixando e simulando '+symbol+'…';
+  const rows=[],errors=[],assets=fast?fastPairs:fastPairs.slice(0,2);
+  for(const [idx,symbol] of assets.entries()){
+   msg.className='working';msg.textContent=(idx+1)+'/'+assets.length+' · Baixando e simulando '+symbol+'…';
    q.set('symbol',symbol);
    try{
     const response=await fetch('/api/binance?'+q,{method:'POST',body:''});
     const r=await response.json();if(!response.ok)throw Error(r.error||'Falha na consulta');
-    periodStats(r);rows.push({...r,dataset:symbol+' 15m',source:'binance',config:Object.fromEntries(q)});
+    periodStats(r);rows.push({...r,dataset:symbol+' '+q.get('interval'),source:'binance',config:Object.fromEntries(q)});
    }catch(e){errors.push(symbol+' — '+e.message)}
   }
   if(rows.length)showBatch(rows);
   msg.className=errors.length?'error':'working';
-  msg.textContent=errors.length?errors.join(' · ')+(rows.length?' · Apenas um par disponível.':' · Sem novo resultado. Use CSV se necessário.'):'28 simulações concluídas. Exportar JSON inclui os dois pares.';
+  msg.textContent=errors.length?errors.join(' · ')+(rows.length?' · Resultado parcial.':' · Sem novo resultado. Use CSV se necessário.'):rows.length+' pares simulados. O JSON inclui todas as contas separadas.';
  }catch(e){msg.className='error';msg.textContent=e.message}
  finally{controls.forEach(x=>x.disabled=false)}
-};
-
+}
 function dynamicReport(r){
- periodStats(r);periodView(r);
+ periodStats(r);periodView(r);fastSummary(r);
  inspectReport(r);
- el('context').textContent=(r.flow?'Fluxo agressor e contagem de negócios disponíveis.':'Sem fluxo agressor. Usando preços e volume.')+' Dados de '+r.step_ms/60000+' min. O gráfico patrimonial mostra as três primeiras estratégias. O comparativo usa a mesma exposição inicial e o mesmo limite de perda.';
+ el('context').textContent=(r.flow?'Fluxo agressor e contagem de negócios disponíveis.':'Sem fluxo agressor. Usando preços e volume.')+' Dados de '+r.step_ms/60000+' min. O gráfico patrimonial mostra as três primeiras estratégias. O seletor curto pode reduzir a exposição por volatilidade.';
  const books=el('books');books.replaceChildren();
  for(const s of r.results){
  const tr=books.insertRow();
@@ -230,14 +271,15 @@ function dynamicReport(r){
  el('download').disabled=!r.ledger.length;
 }
 function render(r){
- const dyn=r.mode==='dynamic';el('inspect').classList.toggle('hidden',!dyn);el('dyn').classList.toggle('hidden',!dyn);
+ const dyn=r.mode==='dynamic';el("foldNote").textContent=dyn?"Blocos do controle de 4 h. Consulte o seletor curto na auditoria acima.":"";el('fastCard').classList.toggle('hidden',!dyn);el('inspect').classList.toggle('hidden',!dyn);el('dyn').classList.toggle('hidden',!dyn);
  for(const key of ['models','audit'])el(key).closest('.box').classList.toggle('hidden',dyn);
  el('ledger').closest('table').querySelectorAll('th')[1].textContent=dyn?'Saída e duração':'Modelo';
  const legend=el('legend').querySelectorAll('span');
  (dyn?['Dinâmica filtrada','Saída em 4 h','Comprar e manter']:['Seleção walk-forward','Operar sempre','Caixa']).forEach((name,i)=>legend[i].lastChild.textContent=name);
  if(dyn){dynamicReport(r);for(const s of r.results)s.return=s.equity/r.initial-1;}
 
- if(!dyn)diagnostics(r);current=r;el('export').disabled=false;const s=r.results[dyn?0:5];
+ if(!dyn)diagnostics(r);current=r;el('export').disabled=false;const s=r.results[isFast(r)?16:dyn?0:5];
+ el('equity').previousElementSibling.textContent=isFast(r)?'Saldo · seletor curto':'Capital final · seleção';
  el('equity').textContent=fmt(s.equity,4);el('ret').textContent=pct(s.return);el('ret').className=s.return>0?'good':s.return<0?'bad':'muted';
  el('trades').textContent=s.trades;el('dd').textContent=pct(s.drawdown);
  el('dataset').textContent=datasetLabel+' · '+r.candles+' velas · teste: '+new Date(r.first_test).toISOString().slice(0,10)+' a '+new Date(r.last_test).toISOString().slice(0,10);
@@ -274,7 +316,8 @@ function diagnostics(r){
 el('download').onclick=()=>exportRows(current.ledger,'rv-operacoes.csv');
 function exportRows(rows,filename){
  const cols=Object.keys(rows[0]).filter(k=>k!=='path');
- const text=[cols.join(','),...rows.map(t=>cols.map(k=>t[k]).join(','))].join('\n');
+ const quote=v=>'"'+String(v??'').replaceAll('"','""')+'"';
+ const text=[cols.join(','),...rows.map(t=>cols.map(k=>quote(t[k])).join(','))].join('\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 function draw(){
@@ -289,7 +332,7 @@ function draw(){
 }
 window.addEventListener('resize',draw);
 el('run').addEventListener('click',async()=>{
- const button=el('run'), message=el('message');button.disabled=true;el('both').disabled=true;el('export').disabled=true;message.className='working';message.textContent='Carregando dados e avaliando janelas...';
+ const button=el('run'), message=el('message');button.disabled=true;el('both').disabled=true;el('quick').disabled=true;el('export').disabled=true;message.className='working';message.textContent='Carregando dados e avaliando janelas...';
  try{
  const q=new URLSearchParams({mode:el('mode').value,group:el('group').value,capital:val('capital'),fraction:val('fraction')/100,min_order:val('min_order'),fee:val('fee')/100,slippage:val('slippage')/100,drawdown:val('drawdown')/100});
  if(q.get('mode')==='dynamic'&&el('days').value)q.set('days',el('days').value);
@@ -309,9 +352,9 @@ el('run').addEventListener('click',async()=>{
  const result=await response.json();if(!response.ok)throw Error(result.error||'Falha na pesquisa.');
  batch=[];el('batch').classList.add('hidden');datasetLabel=label;currentSource=activeSource;currentConfig=Object.fromEntries(q.entries());render(result);message.textContent='Pesquisa concluída. Nenhuma ordem real executada.';message.className='working';
  }catch(e){message.textContent=e.message;message.className='error';if(current)el('export').disabled=false;}
- finally{button.disabled=false;el('both').disabled=false;for(const b of document.querySelectorAll('[data-source]'))b.disabled=false;}
+ finally{button.disabled=false;el('both').disabled=false;el('quick').disabled=false;for(const b of document.querySelectorAll('[data-source]'))b.disabled=false;}
 });
-el('export').addEventListener('click',()=>{if(!current)return;const blob=new Blob([JSON.stringify(batch.length===2?{reports:batch}:{dataset:datasetLabel,source:currentSource,config:currentConfig,...current},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='RV-'+(current.version||'classic')+'-'+(batch.length===2?'BTC-ETH':(currentConfig.symbol||currentSource))+'-'+new Date(current.first_test).toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+el('export').addEventListener('click',()=>{if(!current)return;const blob=new Blob([JSON.stringify(batch.length>1?{reports:batch}:{dataset:datasetLabel,source:currentSource,config:currentConfig,...current},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='RV-'+(current.version||'classic')+'-'+(batch.length>1?batch.map(r=>r.config.symbol.replace('USDT','')).join('-'):(currentConfig.symbol||currentSource))+'-'+new Date(current.first_test).toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
 </script>
 </body>
 </html>

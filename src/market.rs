@@ -4,7 +4,7 @@ use std::{process::Command,time::{SystemTime,UNIX_EPOCH,Duration},thread};
 
 pub const HEADER:&str="open_time,open,high,low,close,volume\n";
 pub fn interval_ms(interval:&str)->Result<u64,String>{
-    match interval{"5m"=>Ok(300000),"15m"=>Ok(900000),"30m"=>Ok(1800000),"1h"=>Ok(3600000),"4h"=>Ok(14400000),"1d"=>Ok(86400000),_=>Err("Unsupported interval".into())}
+    match interval{"1m"=>Ok(60000),"5m"=>Ok(300000),"15m"=>Ok(900000),"30m"=>Ok(1800000),"1h"=>Ok(3600000),"4h"=>Ok(14400000),"1d"=>Ok(86400000),_=>Err("Unsupported interval".into())}
 }
 fn parse_page(input:&str)->Result<Vec<(u64,String,u64)>,String>{
     // This is a strict parser for the documented kline array (scalar numbers and numeric strings).

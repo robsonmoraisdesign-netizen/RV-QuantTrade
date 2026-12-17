@@ -7,6 +7,7 @@ import subprocess
 import time
 from pathlib import Path
 from download_archive import download
+from fetch_binance import INTERVALS
 
 out=Path("reports")
 out.mkdir(exist_ok=True)
@@ -14,6 +15,11 @@ out.mkdir(exist_ok=True)
 RESERVE = "202605-202610"
 summary = []
 stressed = []
+ACCOUNTS = 17
+FAST_INDICES = (2, 14, 15, 16)
+FAST_PAIRS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT")
+FAST_MONTHS = ("2026-06", "2026-11")
+FAST_COSTS = ((1, "0.001", "0.0005"), (1.5, "0.0015", "0.00075"))
 
 
 def utc(ms):
@@ -68,14 +74,15 @@ def save_summary(rows, path):
 
 def compare(symbol,interval,label,path):
     old=None
-    for tag,binary in [("v04","old/target/release/rv-quanttrade"),("v06","target/release/rv-quanttrade")]:
+    for tag,binary in [("v04","old/target/release/rv-quanttrade"),("current","target/release/rv-quanttrade")]:
         dest=out/f"{symbol}-{interval}-{label}-{tag}.json"
         subprocess.run([binary,"dynamic",str(path),"--report",str(dest)],check=True,stdout=subprocess.DEVNULL)
         report=json.loads(dest.read_text())
         if tag=="v04":
             old=report["results"][0]
             continue
-        assert report["flow"] and len(report["results"])==14
+        dest.rename(out / f"{symbol}-{interval}-{label}-v{report['version']}.json")
+        assert report["flow"] and len(report["results"]) == ACCOUNTS
         audit=report["decision_audit"]
         assert sum(d["positive"] for d in audit)==report["positive_4h"]
         assert sum(d["decisions"] for d in audit)==sum(f["test"] for f in report["folds"])
@@ -98,9 +105,57 @@ def compare(symbol,interval,label,path):
         stress=out/f"{symbol}-{interval}-{label}-stress.json"
         subprocess.run(["target/release/rv-quanttrade","dynamic",str(path),"--fee","0.0015","--slippage","0.00075","--report",str(stress)],check=True)
         extra=json.loads(stress.read_text())
+        assert len(extra["results"]) == ACCOUNTS
         for s,ledger in zip(extra["results"],[extra["ledger"],*extra["comparison_ledgers"]],strict=True):
             stressed.append(summarize(symbol,interval,label,extra,s,ledger))
             print("STRESS",symbol,label,s["name"],s["trades"],round(s["equity"],5),round(s["drawdown"],6),flush=True)
+
+
+def quick_month(symbol, month, path):
+    # The previous engine does not accept minute bars. Each invocation starts fresh.
+    rows = []
+    for multiplier, fee, slip in FAST_COSTS:
+        # Parse stdout directly, avoiding 24 additional full JSON artifacts.
+        report = json.loads(subprocess.check_output([
+            "target/release/rv-quanttrade", "dynamic", str(path),
+            "--fee", fee, "--slippage", slip,
+        ]))
+        assert report["flow"] and len(report["results"]) == ACCOUNTS
+        assert report["step_ms"] == INTERVALS["1m"] == 60000
+        assert report["settings"]["fee"] == float(fee)
+        assert report["settings"]["slippage"] == float(slip)
+        assert report["candles"] == 30 * 1440  # June and November
+        assert sum(f["test"] for f in report["folds"]) == report["candles"] // 2
+        ledgers = [report["ledger"], *report["comparison_ledgers"]]
+        hold = report["results"][2]
+        for idx, (s, ledger) in enumerate(zip(report["results"], ledgers, strict=True)):
+            assert len(ledger) == s["trades"]
+            assert abs(sum(t["pnl"] for t in ledger) - (s["equity"] - report["initial"])) < 1e-6
+            assert all(a["exit_time"] < b["open_time"] for a, b in zip(ledger, ledger[1:]))
+            assert all(len(t["path"]) == t["bars"] + 2 and
+                       abs(t["gross"] - t["cost_impact"] - t["pnl"]) < 1e-8 for t in ledger)
+            row = summarize(symbol, "1m", month, report, s, ledger)
+            if idx not in FAST_INDICES:
+                continue
+            wins = [t["pnl"] for t in ledger if t["pnl"] > 0]
+            losses = [t["pnl"] for t in ledger if t["pnl"] < 0]
+            row.update({
+                "Índice": idx, "Multiplicador dos custos": multiplier,
+                "Taxa por lado (%)": 100 * float(fee),
+                "Deslizamento por lado (%)": 100 * float(slip),
+                "Ganho médio líquido (USDT)": sum(wins) / len(wins) if wins else None,
+                "Perda média líquida (USDT)": sum(losses) / len(losses) if losses else None,
+                "Saldo de comprar e manter (USDT)": hold["equity"],
+                "Retorno de comprar e manter (%)": 100 * (hold["equity"] / report["initial"] - 1),
+                "Queda de comprar e manter (%)": 100 * hold["drawdown"],
+            })
+            rows.append(row)
+            duration = row["Duração média (min)"]
+            print("FAST", symbol, month, multiplier, idx, s["trades"], s["wins"],
+                  round(s["equity"], 6), round(s["drawdown"], 7),
+                  round(row["Custos (USDT)"], 6),
+                  round(duration, 3) if duration is not None else "NA", flush=True)
+    return rows
 
 
 def fetch(item):
@@ -131,8 +186,17 @@ with ThreadPoolExecutor(max_workers=4) as pool:
         compare(symbol,"5m","2026-04",fetch((symbol,"5m","2026-04")))
 
 
-assert len(summary) == 2 * 7 * 14
+assert len(summary) == 2 * 7 * ACCOUNTS
 save_summary(summary, out / "resumo.csv")
 
-assert len(stressed)==2*4*14
+assert len(stressed)==2*4*ACCOUNTS
 save_summary(stressed,out / "custos_150.csv")
+
+# Parallelize archive I/O only. Limit peak memory to one running simulator.
+quick = []
+inputs = [(pair, "1m", month) for month in FAST_MONTHS for pair in FAST_PAIRS]
+with ThreadPoolExecutor(max_workers=4) as pool:
+    for (pair, _, month), path in zip(inputs, pool.map(fetch, inputs), strict=True):
+        quick.extend(quick_month(pair, month, path))
+assert len(quick) == len(inputs) * len(FAST_COSTS) * len(FAST_INDICES)
+save_summary(quick, out / "rapidas.csv")

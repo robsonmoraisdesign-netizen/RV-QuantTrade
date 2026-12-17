@@ -1,4 +1,20 @@
-# RV-QuantTrade 0.7.0
+# RV-QuantTrade 0.8.0
+
+## Simulação por minuto
+
+Clique em **Simular 6 pares · 1 min** para consultar BTC, ETH, SOL, BNB, XRP e DOGE contra USDT, com 3 dias anteriores e 1, 3 ou 7 dias completos de teste até o início do dia UTC. Cada par e estratégia tem uma conta independente. O seletor escolhe sinais dentro do par, sem transferir dinheiro entre moedas. A conta de sete dias precisa de histórico suficiente antes de emitir sinais. A visão de 1 minuto destaca o seletor, e as métricas originais de quatro horas continuam separadas. O modo manual aceita CSV de um minuto. Testes longos exigem CSV por causa do limite de 15.000 velas REST.
+
+As três novas contas usam a média das amplitudes relativas de quatro blocos de 15 minutos anteriores. Esta amplitude precisa cobrir os custos de ida e volta. Exigem vela de alta, volume igual ou superior à média horária por vela e, quando houver dados de fluxo, pelo menos metade do volume por compradores agressores e negócios registrados.
+
+- Impulso exige fechamento acima da máxima dos 15 minutos anteriores à vela.
+- Recuperação procura reação abaixo da média horária depois de um fundo pelo menos meia amplitude abaixo dela.
+- Seletor segue impulso em alta horária e recuperação nos demais casos, bloqueando quedas de duas amplitudes ou mais. Acima de 1% de amplitude reduz o tamanho proporcionalmente, respeitando a ordem mínima.
+
+O alvo é metade da amplitude estimada após custos. O stop usa queda de meia amplitude antes dos custos, limitada a 50%. Os sinais usam fechamentos e execução na próxima abertura. Prazo de 15 minutos, salvo fim do histórico. A volatilidade passada não prevê direção. Preços, liquidez, latência e preenchimento reais podem diferir. Em velas de 15 minutos só há uma observação por operação rápida. Estes sinais são regras experimentais, sem ajuste estatístico. Não há ordens reais.
+
+O CI compara as segundas metades de junho e novembro de 2026 em rapidas.csv, repetindo as decisões com custos 50% maiores. A triagem exige retorno positivo e superior à compra passiva nos dois recortes e cenários, com queda máxima inferior a 10%. As janelas curtas limitam a generalização.
+
+## Histórico da versão 0.7
 
 ## Pesquisa de estratégias independentes
 

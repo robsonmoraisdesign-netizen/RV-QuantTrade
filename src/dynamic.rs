@@ -12,7 +12,7 @@ fn inputs(rows:&[Candle],i:usize,h:usize)->X {
     let count=|bars:&[Candle]|bars.iter().filter_map(|x|x.flow).map(|v|v.1 as f64).sum::<f64>();
     let imbalance=if c.flow.is_some()&&volume>0.0{2.0*total/volume-1.0}else{0.0};
     let activity=((count(hour)+1.0)/(count(&rows[i-4*h..i])/4.0+1.0)).ln();
-    let short=if h==12 {momentum(1)}else{0.0};
+    let short=if h>=12 {momentum(1)}else{0.0};
     let range=hour.iter().map(|b| (b.high-b.low)/b.open).sum::<f64>()/h as f64;
     [1.0,short*100.0,momentum(h/4)*100.0,momentum(h)*50.0,momentum(4*h)*25.0,
      imbalance,activity,range*100.0,(c.volume*h as f64/volume.max(1e-12)).ln_1p(),momentum(h).abs()*50.0]
@@ -20,6 +20,7 @@ fn inputs(rows:&[Candle],i:usize,h:usize)->X {
 
 // Ridge regression by regularized normal equations, with an unpenalized intercept.
 fn fit(x:&[X],r:&[Candle],start:usize,end:usize,horizon:usize)->X {
+    if horizon == 0 || end.saturating_sub(start) < horizon { return [0.0;D]; }
     let mut a=[[0.0;D+1];D];
     for i in start..=end-horizon {
         let y=(r[i+horizon-1].close/r[i].open-1.0).clamp(-0.3,0.3);
@@ -94,7 +95,7 @@ fn price_rules(r: &[Candle], h: usize, c: Config) -> Vec<[Rule; 3]> {
             row[1].exit = (last < r[lows[0]].low).then_some("perdeu a mínima de 48 h");
         }
         if j >= day {
-            // Two centered passes avoid cancellation. Bounded to 96 or 288
+            // Two centered passes avoid cancellation. Bounded to 96, 288 or 1440
             // bars regardless of file size, with no allocation per window.
             let bars = &r[j-day..j];
             let anchor = bars[0].close;
@@ -114,8 +115,71 @@ fn price_rules(r: &[Candle], h: usize, c: Config) -> Vec<[Rule; 3]> {
     rules
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct FastPlan {
+    signal: &'static str,
+    reason: &'static str,
+    target: f64,
+    stop: f64,
+    scale: f64,
+}
+
+type Setup = Result<FastPlan, &'static str>;
+
+// Compute once per decision. Every price and every flow value precedes i.
+// Amplitude is a feasibility screen, not a forecast of the next return.
+fn fast_setups(r: &[Candle], i: usize, h: usize, c: Config) -> [Setup; 3] {
+    let quarter = h / 4;
+    if i < h { return [Err("aquecimento"); 3]; }
+    let hour = &r[i-h..i];
+    let last = r[i-1];
+    let amplitude = hour.chunks_exact(quarter).map(|bars| {
+        let high = bars.iter().map(|b| b.high).fold(f64::NEG_INFINITY, f64::max);
+        let low = bars.iter().map(|b| b.low).fold(f64::INFINITY, f64::min);
+        (high - low) / bars[0].open
+    }).sum::<f64>() / 4.0;
+    let trend = last.close / hour[0].open - 1.0;
+    let potential = net(1.0 + amplitude, c);
+    if !potential.is_finite() || potential <= 0.0 {
+        return [Err("amplitude insuficiente para custos"); 3];
+    }
+    let volume = hour.iter().map(|b| b.volume).sum::<f64>() / h as f64;
+    if last.volume <= 0.0 || last.volume < volume {
+        return [Err("volume insuficiente"); 3];
+    }
+    if last.flow.is_some_and(|(buy, count)| count == 0 || buy < 0.5 * last.volume) {
+        return [Err("pressão compradora insuficiente"); 3];
+    }
+    if last.close <= last.open {
+        return [Err("vela sem alta"); 3];
+    }
+    let prior = &r[i-1-quarter..i-1];
+    let high = prior.iter().map(|b| b.high).fold(f64::NEG_INFINITY, f64::max);
+    let low = prior.iter().map(|b| b.low).fold(f64::INFINITY, f64::min);
+    let mean = hour.iter().map(|b| b.close).sum::<f64>() / h as f64;
+    let plan = |signal: &'static str, reason: &'static str| FastPlan {
+        signal, reason, target: 0.5 * potential,
+        stop: net(1.0 - (0.5 * amplitude).min(0.5), c), scale: 1.0,
+    };
+    let impulse = if last.close > high {
+        Ok(plan("impulso", "fechamento acima da máxima anterior de 15 min"))
+    } else { Err("sem rompimento de 15 min") };
+    let bounce = if low / mean <= 1.0 - 0.5 * amplitude &&
+                    last.close > r[i-2].close && last.close < mean {
+        Ok(plan("recuperação", "reação após fundo, ainda abaixo da média de 1 h"))
+    } else { Err("sem recuperação abaixo da média") };
+    let selected = if trend <= -2.0 * amplitude {
+        Err("baixa forte em 1 h")
+    } else if trend > 0.0 {
+        impulse
+    } else {
+        bounce
+    }.map(|p| FastPlan { scale: (0.01 / amplitude).min(1.0), ..p });
+    [impulse, bounce, selected]
+}
+
 #[derive(Clone,Copy)]
-struct Position{index:usize, stake:f64, score:Option<f64>,ctx:Context}
+struct Position{index:usize, stake:f64, score:Option<f64>,ctx:Context,fast:Option<FastPlan>}
 struct Account{
     cash:f64,peak:f64,dd:f64,halted:bool,position:Option<Position>,trades:Vec<String>,
     wins:usize,points:Vec<f64>,duration:usize,
@@ -147,7 +211,32 @@ impl Account{
     let cause=if pnl>=0.0{"sem perda"}else if gross>=0.0{"custos superaram o ganho bruto"}else if net(high/entry,c)>0.0{"recuo após máxima positiva"}else{"máxima não cobriu custos"};
     let estimate = p.score.map_or_else(|| "null".to_owned(), |score| score.to_string());
     let reward = p.score.map_or_else(|| "null".to_owned(), |score| (score/(2.0*p.ctx.risk.max(1e-8))).to_string());
-    self.trades.push(format!(r#"{{"open_time":{},"exit_time":{},"bars":{},"open":{},"close":{},"stake":{},"entry_estimate":{},"reason":"{}","cost_impact":{},"pnl":{},"equity":{},"regime":"{}","atr_pct":{},"reward_risk":{},"mfe":{},"mae":{},"gross":{},"diagnosis":"{}","path":{:?}}}"#,r[p.index].time,time,i-p.index,entry,price,p.stake,estimate,reason,gross-pnl,pnl,self.cash,p.ctx.regime,p.ctx.risk,reward,high/entry-1.0,low/entry-1.0,gross,cause,path));
+    let detail = p.fast.map_or_else(String::new, |plan| format!(
+        r#","entry_signal":"{}","entry_reason":"{}","target_net":{},"stop_net":{}"#,
+        plan.signal, plan.reason, plan.target, plan.stop
+    ));
+    self.trades.push(format!(r#"{{"open_time":{},"exit_time":{},"bars":{},"open":{},"close":{},"stake":{},"entry_estimate":{},"reason":"{}","cost_impact":{},"pnl":{},"equity":{},"regime":"{}","atr_pct":{},"reward_risk":{},"mfe":{},"mae":{},"gross":{},"diagnosis":"{}","path":{:?}{}}}"#,r[p.index].time,time,i-p.index,entry,price,p.stake,estimate,reason,gross-pnl,pnl,self.cash,p.ctx.regime,p.ctx.risk,reward,high/entry-1.0,low/entry-1.0,gross,cause,path,detail));
+ }
+ fn fast_step(&mut self, r: &[Candle], i: usize, h: usize, setup: Setup, c: Config) -> &'static str {
+    if let Some(p) = self.position {
+        let plan = p.fast.expect("posição curta requer plano");
+        let marked = net(r[i-1].close / r[p.index].open, c);
+        let reason = if self.halted { "limite de perda" }
+            else if marked <= plan.stop { "stop líquido" }
+            else if marked >= plan.target { "alvo líquido" }
+            else if i - p.index >= h / 4 { "prazo de 15 min" }
+            else { return "posição aberta"; };
+        self.close(r, i, r[i].open, r[i].time, reason, c);
+        return reason;
+    }
+    if self.halted { return "limite de perda"; }
+    let plan = match setup { Ok(p) => p, Err(reason) => return reason };
+    let stake = self.cash * c.fraction * plan.scale;
+    if stake < c.min_order { return "ordem mínima"; }
+    self.position = Some(Position {
+        index: i, stake, score: None, ctx: context(r, i, h), fast: Some(plan),
+    });
+    if plan.signal == "impulso" { "entrada por impulso" } else { "entrada por recuperação" }
  }
  fn price_step(&mut self, r: &[Candle], i: usize, h: usize, rule: Rule, timed: bool, c: Config) -> &'static str {
     if let Some(p) = self.position {
@@ -168,7 +257,7 @@ impl Account{
     if !rule.enter { return "sem sinal"; }
     let stake = self.cash * c.fraction;
     if stake < c.min_order { return "ordem mínima"; }
-    self.position = Some(Position { index: i, stake, score: None, ctx: context(r, i, h) });
+    self.position = Some(Position { index: i, stake, score: None, ctx: context(r, i, h), fast: None });
     "entrada"
  }
  fn step(&mut self,r:&[Candle],i:usize,h:usize,score:f64,short:f64,mode:usize,c:Config)->&'static str{
@@ -202,7 +291,7 @@ impl Account{
             return "retorno abaixo de 0,5 ATR";
         }
     }
-    self.position=Some(Position{index:i,stake,score:Some(score),ctx});
+    self.position=Some(Position{index:i,stake,score:Some(score),ctx,fast:None});
     "entrada"
  }
  fn summary(&self,name:&str)->String{
@@ -274,7 +363,7 @@ pub fn run_window(r: &[Candle], c: Config, test_days: Option<usize>) -> Result<S
         return Err("Use entre 600 e 350.000 velas".into());
     }
     let step=r[1].time-r[0].time;
-    let h=match step{300000=>12,900000=>4,_=>return Err("O modo dinâmico usa dados de 5 ou 15 minutos".into())};
+    let h=match step{60000=>60,300000=>12,900000=>4,_=>return Err("O modo dinâmico usa dados de 1, 5 ou 15 minutos".into())};
     let mid = match test_days {
         None => r.len() / 2,
         Some(days) => {
@@ -285,12 +374,16 @@ pub fn run_window(r: &[Candle], c: Config, test_days: Option<usize>) -> Result<S
             r.len() - n
         }
     };
+    if h == 60 && mid < 580 {
+        return Err("Para 1 min, deixe 580 velas de treino ou use 1.160 velas na divisão ao meio".into());
+    }
     let warm=4*h+1;
     let mut x=vec![[0.0;D];warm];
     x.extend((warm..r.len()).map(|i|inputs(r,i,h)));
     let rules = price_rules(r, h, c);
-    let mut books:[Account;14]=std::array::from_fn(|_|Account::new(c.capital));
+    let mut books:[Account;17]=std::array::from_fn(|_|Account::new(c.capital));
     let mut folds=vec![];let mut missed=vec![];let mut positive=0;
+    let mut selector_rows = Vec::new();
     let mut audit_rows = Vec::new();
     for fold in 0..4{
         let start=mid+(r.len()-mid)*fold/4;
@@ -300,6 +393,7 @@ pub fn run_window(r: &[Candle], c: Config, test_days: Option<usize>) -> Result<S
         // Avoid fitting on too few completed 24h targets for short 5m files.
         let w24=(start>=warm+24*h+99).then(||fit(&x,r,warm,start,24*h));
         let mut audit = std::collections::BTreeMap::<&'static str, DecisionAudit>::new();
+        let mut selector = std::collections::BTreeMap::<&'static str, usize>::new();
         let mut entries=0;
         for i in start..end {
             let score=net(1.0+dot(x[i],w4),c);
@@ -307,13 +401,17 @@ pub fn run_window(r: &[Candle], c: Config, test_days: Option<usize>) -> Result<S
             if !score.is_finite()||!short.is_finite(){return Err("Previsão inválida".into());}
             let daily=w24.map_or(0.0,|w|net(1.0+dot(x[i],w),c));
             if !daily.is_finite(){return Err("Previsão diária inválida".into());}
+            let setups = fast_setups(r, i, h, c);
             let mut decision="";
             for (mode,b) in books.iter_mut().enumerate(){
-                let action = if mode >= 11 {
+                let action = if mode >= 14 {
+                    b.fast_step(r, i, h, setups[mode-14], c)
+                } else if mode >= 11 {
                     b.price_step(r, i, h, rules[i][mode-11], mode == 13, c)
                 } else {
                     b.step(r,i,h,if mode>=9 {daily}else{score},short,mode,c)
                 };
+                if mode == 16 { *selector.entry(action).or_default() += 1; }
                 if mode==0{decision=action;entries+=usize::from(action=="entrada");}
                 if let Some(p)=b.position{
                     let mark=b.cash+p.stake*net(r[i].close/r[p.index].open,c);
@@ -333,6 +431,9 @@ pub fn run_window(r: &[Candle], c: Config, test_days: Option<usize>) -> Result<S
                 }
             }
         }
+        selector_rows.extend(selector.into_iter().map(|(reason, count)| format!(
+            r#"{{"fold":{},"reason":"{}","decisions":{}}}"#, fold + 1, reason, count
+        )));
         audit_rows.extend(audit.into_iter().map(|(reason, stats)| stats.json(fold + 1, reason)));
         for b in &mut books{
             let value=b.position.map_or(b.cash,|p|b.cash+p.stake*net(r[end-1].close/r[p.index].open,c));
@@ -340,9 +441,9 @@ pub fn run_window(r: &[Candle], c: Config, test_days: Option<usize>) -> Result<S
         }
         folds.push(format!(r#"{{"train_end":{},"start":{},"test":{},"entries":{},"equity":{}}}"#,r[start-1].time,r[start].time,end-start,entries,books[0].points[fold+1]));
     }
-    let summaries=books.iter().zip(["Dinâmica filtrada","Saída em 4 h","Comprar e manter","Stop móvel","Stop por ATR","Dinâmica 0.4","Só regime","Regime + 0,5 ATR","Só 1 ATR","Previsão 24 h","24 h filtrada","Tendência 7 dias","Rompimento 7 dias","Reversão 24 h"]).map(|(b,name)|b.summary(name)).collect::<Vec<_>>();
+    let summaries=books.iter().zip(["Dinâmica filtrada","Saída em 4 h","Comprar e manter","Stop móvel","Stop por ATR","Dinâmica 0.4","Só regime","Regime + 0,5 ATR","Só 1 ATR","Previsão 24 h","24 h filtrada","Tendência 7 dias","Rompimento 7 dias","Reversão 24 h","Impulso curto","Recuperação curta","Seletor adaptativo curto"]).map(|(b,name)|b.summary(name)).collect::<Vec<_>>();
     let comparisons=books[1..].iter().map(|b|format!("[{}]",b.trades.join(","))).collect::<Vec<_>>().join(",");
-    Ok(format!(r#"{{"version":"0.7.0","decision_audit":[{}],"comparison_ledgers":[{}],"mode":"dynamic","initial":{},"candles":{},"step_ms":{},"flow":{},"first_test":{},"last_test":{},"positive_4h":{},"folds":[{}],"results":[{}],"ledger":[{}],"missed":[{}],"settings":{{"fraction":{},"fee":{},"slippage":{},"min_order":{},"max_drawdown":{}}}}}"# ,audit_rows.join(","),comparisons,c.capital,r.len(),step,r[0].flow.is_some(),r[mid].time,r.last().unwrap().time,positive,folds.join(","),summaries.join(","),books[0].trades.join(","),missed.join(","),c.fraction,c.fee,c.slippage,c.min_order,c.max_drawdown))
+    Ok(format!(r#"{{"version":"0.8.0","selector_audit":[{}],"decision_audit":[{}],"comparison_ledgers":[{}],"mode":"dynamic","initial":{},"candles":{},"step_ms":{},"flow":{},"first_test":{},"last_test":{},"positive_4h":{},"folds":[{}],"results":[{}],"ledger":[{}],"missed":[{}],"settings":{{"fraction":{},"fee":{},"slippage":{},"min_order":{},"max_drawdown":{}}}}}"# ,selector_rows.join(","),audit_rows.join(","),comparisons,c.capital,r.len(),step,r[0].flow.is_some(),r[mid].time,r.last().unwrap().time,positive,folds.join(","),summaries.join(","),books[0].trades.join(","),missed.join(","),c.fraction,c.fee,c.slippage,c.min_order,c.max_drawdown))
 }
 
 #[cfg(test)]
@@ -378,7 +479,7 @@ mod tests{
             b.low = 100.0;
         }
         let report = run(&bars, Config::default()).unwrap();
-        assert_eq!(report.matches(r#""decisions":75"#).count(), 4);
+        assert_eq!(report.matches(r#""decisions":75,"evaluated":"#).count(), 4);
         assert!(report.contains(&format!(
             r#""evaluated":{},"positive":0,"negative":{},"flat":0,"incomplete":{}"#,
             evaluated, evaluated, incomplete
@@ -398,7 +499,7 @@ mod tests{
         let report = run_window(&r, c, Some(1)).unwrap();
         assert!(report.contains(&format!(r#""first_test":{},"#, r[300].time)));
         assert_eq!(report.matches(&format!(r#""test":{},"#, per_day / 4)).count(), 4);
-        assert_eq!(report.matches(r#""name":"#).count(), 14);
+        assert_eq!(report.matches(r#""name":"#).count(), 17);
         assert!(run_window(&r[1..], c, Some(1)).is_err());
         for bad in [0, 2, usize::MAX] {
             assert!(run_window(&r, c, Some(bad)).is_err());
@@ -495,6 +596,60 @@ mod tests{
         assert!(b.trades[0].contains(r#""reward_risk":null"#));
         if !timed { assert_eq!(b.price_step(&r, 197, 4, buy, timed, c), "limite de perda"); }
     }
+ }
+ #[test]
+ fn fast_signals_use_closed_bars_and_scale_with_range() {
+    let mut r = synthetic(120);
+    for b in &mut r {
+        b.open = 100.0; b.close = 100.0; b.low = 99.0; b.high = 101.0;
+        b.volume = 10.0; b.flow = Some((6.0, 10));
+    }
+    let c = Config::default();
+    r[59].close = 102.0; r[59].high = 102.0;
+    let s = fast_setups(&r, 60, 60, c);
+    assert_eq!(s[0].unwrap().signal, "impulso");
+    assert!(s[2].unwrap().scale < 1.0);
+    r[60].close = 1.0;
+    assert_eq!(fast_setups(&r, 60, 60, c), s);
+    r[59].flow = Some((3.0, 10));
+    assert!(fast_setups(&r, 60, 60, c)[0].is_err());
+    r[59].flow = None;
+    r[58].close = 97.0; r[58].low = 97.0;
+    r[59].open = 97.0; r[59].low = 97.0; r[59].close = 99.0; r[59].high = 99.0;
+    assert_eq!(fast_setups(&r, 60, 60, c)[2].unwrap().signal, "recuperação");
+    r[0].open = 120.0; r[0].high = 120.0;
+    assert_eq!(fast_setups(&r, 60, 60, c)[2], Err("baixa forte em 1 h"));
+ }
+ #[test]
+ fn fast_exits_use_open_after_trigger_and_cap_duration() {
+    let mut r = synthetic(600);
+    let c = Config::default();
+    let plan = Ok(FastPlan {signal:"impulso", reason:"teste", target:0.01, stop:-0.01, scale:0.8});
+    for h in [4, 12, 60] {
+        for (price, reason) in [(100.0,"prazo de 15 min"), (102.0,"alvo líquido"), (98.0,"stop líquido")] {
+            let mut b = Account::new(100.0);
+            r[300].open = 100.0;
+            b.fast_step(&r, 300, h, plan, c);
+            let n = if price == 100.0 { h/4 } else { 1 };
+            for k in 1..=n {
+                r[299+k].close = price;
+                r[300+k].open = 99.0;
+                let action = b.fast_step(&r, 300+k, h, plan, c);
+                assert_eq!(action, if k == n {reason} else {"posição aberta"});
+            }
+            assert!((b.cash - (100.0 + 8.0*net(0.99,c))).abs() < 1e-9);
+            assert!(b.trades[0].contains(r#""entry_signal":"impulso""#));
+        }
+    }
+ }
+ #[test]
+ fn one_minute_requires_complete_training_targets() {
+    let mut r = synthetic(1160);
+    for (i,b) in r.iter_mut().enumerate() { b.time = i as u64 * 60_000; }
+    assert!(run(&r[..1159], Config::default()).is_err());
+    let report = run(&r, Config::default()).unwrap();
+    assert!(report.contains(r#""selector_audit":["#));
+    assert_eq!(fit(&[], &[], 241, 300, 1440), [0.0; D]);
  }
  #[test]fn no_future(){
     let mut r=synthetic(700);
