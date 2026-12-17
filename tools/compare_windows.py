@@ -72,7 +72,7 @@ def compare(symbol,interval,label,path):
         if tag=="v04":
             old=report["results"][0]
             continue
-        assert report["flow"] and len(report["results"])==9
+        assert report["flow"] and len(report["results"])==11
         audit=report["decision_audit"]
         assert sum(d["positive"] for d in audit)==report["positive_4h"]
         assert sum(d["decisions"] for d in audit)==sum(f["test"] for f in report["folds"])
@@ -91,11 +91,11 @@ def compare(symbol,interval,label,path):
             print("EVAL",symbol,interval,label,s["name"],s["trades"],s["wins"],round(s["equity"],5),round(s["drawdown"],6),round(sum(t["cost_impact"] for t in ledger),5),flush=True)
 
 
-    if label == RESERVE:
+    if label in (RESERVE,"2026-11"):
         stress=out/f"{symbol}-{interval}-{label}-stress.json"
         subprocess.run(["target/release/rv-quanttrade","dynamic",str(path),"--fee","0.0015","--slippage","0.00075","--report",str(stress)],check=True)
         for s in json.loads(stress.read_text())["results"]:
-            print("STRESS",symbol,s["name"],s["trades"],round(s["equity"],5),round(s["drawdown"],6),flush=True)
+            print("STRESS",symbol,label,s["name"],s["trades"],round(s["equity"],5),round(s["drawdown"],6),flush=True)
 
 
 def fetch(item):
@@ -121,8 +121,9 @@ with ThreadPoolExecutor(max_workers=4) as pool:
                     file.write(path.read_text().strip()+"\n")
             compare(symbol,"15m",label,combined)
         compare(symbol,"15m","2025-01",Path(f"data/{symbol}-15m-2025-01.csv"))
+        compare(symbol,"15m","2026-11",fetch((symbol,"15m","2026-11")))
         compare(symbol,"5m","2026-04",fetch((symbol,"5m","2026-04")))
 
 
-assert len(summary) == 2 * 5 * 9
+assert len(summary) == 2 * 6 * 11
 save_summary(summary, out / "resumo.csv")

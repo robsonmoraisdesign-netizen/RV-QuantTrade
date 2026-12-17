@@ -8,7 +8,7 @@
 </style>
 </head>
 <body>
-<header><div><strong>RV QuantTrade</strong><small>0.6.0</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
+<header><div><strong>RV QuantTrade</strong><small>0.6.1</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
 <main>
 <aside><p id="message" role="status">Nenhuma ordem real será enviada.</p>
 <div class="box"><h2>Comparação automática</h2>
@@ -24,7 +24,7 @@
 <div id="demo-fields" class="hidden"><p>1.500 velas fictícias para testar o programa, não para medir rentabilidade real.</p></div>
 </div>
 <div class="box"><h2>Parâmetros de simulação</h2>
-<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.6.0</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 5 ou 15 min. Até 4 h por posição, com revisão a cada vela.</p></div>
+<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.6.1</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 5 ou 15 min. Principal até 4 h. Duas alternativas testam 24 h.</p></div>
 <div class="field" id="duration"><label for="days">Teste no histórico selecionado</label><select id="days"><option value="">Segunda metade</option><option value="1">Último dia</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select><p>Reserve pelo menos 300 velas anteriores para treino.</p></div><div id="classic" class="field hidden"><label for="group">Velas por operação</label><select id="group"><option value="1">1 · intervalo original</option><option value="4">4 · 15 min vira 1 h</option><option value="16">16 · 15 min vira 4 h</option></select><p>O treino precisa de pelo menos 600 velas após agrupar.</p></div>
 <div class="field"><label for="capital">Capital (moeda de cotação)</label><input type="number" id="capital" value="100" min=".01" step=".01"></div>
 <div class="formrow"><div><label for="fraction">Exposição (%)</label><input type="number" id="fraction" value="10" min=".01" max="100" step=".01"></div><div><label for="min_order">Ordem mínima</label><input type="number" id="min_order" value="5" min=".01" step=".01"></div></div>
@@ -144,7 +144,7 @@ function periodStats(r){
 function periodView(r){
  const p=r.period, s=r.results[0],alt=r.results[5];
  el('period').textContent='Treino inicial · '+fmt(p.training_days,2)+' dias   |   Teste · '+fmt(p.test_days,2)+' dias   |   '+p.test_utc.slice(0,16).replace('T',' ')+' até '+p.end_exclusive_utc.slice(0,16).replace('T',' ')+' UTC (fim exclusivo)';
- el('assessment').textContent='Principal · '+s.trades+' operações, '+fmt(s.bars_held*r.step_ms/60000,0)+' min em posição. '+(s.trades<2?'Amostra insuficiente para avaliar recorrência. ':'')+'Sem os dois filtros adicionais, a Dinâmica 0.4 fez '+alt.trades+' operações e retornou '+pct(alt.return)+'. As alternativas usam contas independentes. Frequência semanal é uma média.';
+ el('assessment').textContent='Principal · '+s.trades+' operações, '+fmt(s.bars_held*r.step_ms/60000,0)+' min em posição. '+(s.trades<2?'Amostra insuficiente para avaliar recorrência. ':'')+'Sem os dois filtros adicionais, a Dinâmica 0.4 fez '+alt.trades+' operações e retornou '+pct(alt.return)+'. As alternativas usam contas independentes. Previsão 24 h e 24 h filtrada usam saída em um dia, salvo suspensão ou fim da amostra. Exigem 100 exemplos de treino completos por bloco. Frequência semanal é uma média.';
 }
 let batch=[];
 function showPair(i){
@@ -185,7 +185,7 @@ el('both').onclick=async()=>{
   }
   if(rows.length)showBatch(rows);
   msg.className=errors.length?'error':'working';
-  msg.textContent=errors.length?errors.join(' · ')+(rows.length?' · Apenas um par disponível.':' · Sem novo resultado. Use CSV se necessário.'):'18 simulações concluídas. Exportar JSON inclui os dois pares.';
+  msg.textContent=errors.length?errors.join(' · ')+(rows.length?' · Apenas um par disponível.':' · Sem novo resultado. Use CSV se necessário.'):'22 simulações concluídas. Exportar JSON inclui os dois pares.';
  }catch(e){msg.className='error';msg.textContent=e.message}
  finally{controls.forEach(x=>x.disabled=false)}
 };

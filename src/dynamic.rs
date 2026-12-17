@@ -106,22 +106,24 @@ impl Account{
         let reason=if self.halted{"limite de perda"}else if mode==1&&age>=4*h{"prazo fixo"}
             else if mode==3 && r[i-1].close<=peak*0.99 {"stop móvel 1%"}
             else if mode==4 && r[i-1].close<=r[p.index].open*(1.0-2.0*p.ctx.risk) {"stop de volatilidade"}
-            else if mode!=2&&age>=4*h{"tempo máximo"}
+            else if mode>=9 && age>=24*h {"prazo de 24 h"}
+            else if mode<9&&mode!=2&&age>=4*h{"tempo máximo"}
             else if matches!(mode, 0 | 5..=8) && short<0.0{"previsão de 1 h negativa"}
             else{""};
         if !reason.is_empty(){self.close(r,i,r[i].open,r[i].time,reason,c);return "saída nesta abertura";}
         return "posição aberta";
     }
     if self.halted{return "limite de perda";}
+    if mode>=9 && score<=0.0{return "estimativa líquida de 24 h insuficiente";}
     if mode!=2 && score<=0.0{return "estimativa líquida de 4 h insuficiente";}
     let stake=self.cash*c.fraction;
     if stake<c.min_order{return "ordem mínima";}
     let ctx=context(r,i,h);
     if ctx.regime != "aquecimento" {
-        if matches!(mode, 0 | 6 | 7) && matches!(ctx.regime, "baixa" | "reversão de baixa") {
+        if matches!(mode, 0 | 6 | 7 | 10) && matches!(ctx.regime, "baixa" | "reversão de baixa") {
             return "regime desfavorável";
         }
-        if matches!(mode, 0 | 8) && score < ctx.risk {
+        if matches!(mode, 0 | 8 | 10) && score < ctx.risk {
             return "retorno abaixo de 1 ATR";
         }
         if mode == 7 && score < 0.5 * ctx.risk {
@@ -214,7 +216,7 @@ pub fn run_window(r: &[Candle], c: Config, test_days: Option<usize>) -> Result<S
     let warm=4*h+1;
     let mut x=vec![[0.0;D];warm];
     x.extend((warm..r.len()).map(|i|inputs(r,i,h)));
-    let mut books:[Account;9]=std::array::from_fn(|_|Account::new(c.capital));
+    let mut books:[Account;11]=std::array::from_fn(|_|Account::new(c.capital));
     let mut folds=vec![];let mut missed=vec![];let mut positive=0;
     let mut audit_rows = Vec::new();
     for fold in 0..4{
@@ -222,15 +224,19 @@ pub fn run_window(r: &[Candle], c: Config, test_days: Option<usize>) -> Result<S
         let end=mid+(r.len()-mid)*(fold+1)/4;
         let w1=fit(&x,r,warm,start,h);
         let w4=fit(&x,r,warm,start,4*h);
+        // Avoid fitting on too few completed 24h targets for short 5m files.
+        let w24=(start>=warm+24*h+99).then(||fit(&x,r,warm,start,24*h));
         let mut audit = std::collections::BTreeMap::<&'static str, DecisionAudit>::new();
         let mut entries=0;
         for i in start..end {
             let score=net(1.0+dot(x[i],w4),c);
             let short=dot(x[i],w1);
             if !score.is_finite()||!short.is_finite(){return Err("Previsão inválida".into());}
+            let daily=w24.map_or(0.0,|w|net(1.0+dot(x[i],w),c));
+            if !daily.is_finite(){return Err("Previsão diária inválida".into());}
             let mut decision="";
             for (mode,b) in books.iter_mut().enumerate(){
-                let action=b.step(r,i,h,score,short,mode,c);
+                let action=b.step(r,i,h,if mode>=9 {daily}else{score},short,mode,c);
                 if mode==0{decision=action;entries+=usize::from(action=="entrada");}
                 if let Some(p)=b.position{
                     let mark=b.cash+p.stake*net(r[i].close/r[p.index].open,c);
@@ -257,9 +263,9 @@ pub fn run_window(r: &[Candle], c: Config, test_days: Option<usize>) -> Result<S
         }
         folds.push(format!(r#"{{"train_end":{},"start":{},"test":{},"entries":{},"equity":{}}}"#,r[start-1].time,r[start].time,end-start,entries,books[0].points[fold+1]));
     }
-    let summaries=books.iter().zip(["Dinâmica filtrada","Saída em 4 h","Comprar e manter","Stop móvel","Stop por ATR","Dinâmica 0.4","Só regime","Regime + 0,5 ATR","Só 1 ATR"]).map(|(b,name)|b.summary(name)).collect::<Vec<_>>();
+    let summaries=books.iter().zip(["Dinâmica filtrada","Saída em 4 h","Comprar e manter","Stop móvel","Stop por ATR","Dinâmica 0.4","Só regime","Regime + 0,5 ATR","Só 1 ATR","Previsão 24 h","24 h filtrada"]).map(|(b,name)|b.summary(name)).collect::<Vec<_>>();
     let comparisons=books[1..].iter().map(|b|format!("[{}]",b.trades.join(","))).collect::<Vec<_>>().join(",");
-    Ok(format!(r#"{{"version":"0.6.0","decision_audit":[{}],"comparison_ledgers":[{}],"mode":"dynamic","initial":{},"candles":{},"step_ms":{},"flow":{},"first_test":{},"last_test":{},"positive_4h":{},"folds":[{}],"results":[{}],"ledger":[{}],"missed":[{}],"settings":{{"fraction":{},"fee":{},"slippage":{},"min_order":{},"max_drawdown":{}}}}}"# ,audit_rows.join(","),comparisons,c.capital,r.len(),step,r[0].flow.is_some(),r[mid].time,r.last().unwrap().time,positive,folds.join(","),summaries.join(","),books[0].trades.join(","),missed.join(","),c.fraction,c.fee,c.slippage,c.min_order,c.max_drawdown))
+    Ok(format!(r#"{{"version":"0.6.1","decision_audit":[{}],"comparison_ledgers":[{}],"mode":"dynamic","initial":{},"candles":{},"step_ms":{},"flow":{},"first_test":{},"last_test":{},"positive_4h":{},"folds":[{}],"results":[{}],"ledger":[{}],"missed":[{}],"settings":{{"fraction":{},"fee":{},"slippage":{},"min_order":{},"max_drawdown":{}}}}}"# ,audit_rows.join(","),comparisons,c.capital,r.len(),step,r[0].flow.is_some(),r[mid].time,r.last().unwrap().time,positive,folds.join(","),summaries.join(","),books[0].trades.join(","),missed.join(","),c.fraction,c.fee,c.slippage,c.min_order,c.max_drawdown))
 }
 
 #[cfg(test)]
@@ -315,7 +321,7 @@ mod tests{
         let report = run_window(&r, c, Some(1)).unwrap();
         assert!(report.contains(&format!(r#""first_test":{},"#, r[300].time)));
         assert_eq!(report.matches(&format!(r#""test":{},"#, per_day / 4)).count(), 4);
-        assert_eq!(report.matches(r#""name":"#).count(), 9);
+        assert_eq!(report.matches(r#""name":"#).count(), 11);
         assert!(run_window(&r[1..], c, Some(1)).is_err());
         for bad in [0, 2, usize::MAX] {
             assert!(run_window(&r, c, Some(bad)).is_err());
@@ -352,6 +358,22 @@ mod tests{
     }
  }
 
+ #[test]
+ fn daily_holds_beyond_four_hours_and_uses_only_past_targets(){
+    let mut r=synthetic(700);
+    let c=Config::default();
+    for mode in [9,10]{
+        let mut b=Account::new(c.capital);
+        assert_eq!(b.step(&r,1,4,0.02,-0.1,mode,c),"entrada");
+        for i in 2..97{assert_eq!(b.step(&r,i,4,-0.01,-0.1,mode,c),"posição aberta");}
+        assert_eq!(b.step(&r,97,4,-0.01,-0.1,mode,c),"saída nesta abertura");
+        assert_eq!(b.duration,96);
+    }
+    let x:Vec<_>=(0..700).map(|i|if i<17{[0.0;D]}else{inputs(&r,i,4)}).collect();
+    let w=fit(&x,&r,17,350,96);
+    r[350].close*=3.0;
+    assert_eq!(w,fit(&x,&r,17,350,96));
+ }
  #[test]fn no_future(){
     let mut r=synthetic(700);
     let x:Vec<_>=(0..700).map(|i|if i<17{[0.0;D]}else{inputs(&r,i,4)}).collect();
