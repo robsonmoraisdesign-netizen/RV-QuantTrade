@@ -8,9 +8,14 @@
 </style>
 </head>
 <body>
-<header><div><strong>RV QuantTrade</strong><small>0.5.1</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
+<header><div><strong>RV QuantTrade</strong><small>0.6.0</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
 <main>
-<aside>
+<aside><p id="message" role="status">Nenhuma ordem real será enviada.</p>
+<div class="box"><h2>Comparação automática</h2>
+<label for="autoDays">Dias completos de teste</label>
+<select id="autoDays"><option>1</option><option>7</option><option selected>30</option><option>90</option></select>
+<p>Binance Spot · 15 min · 60 dias adicionais de treino. Usa capital, custos e limites abaixo. Requer internet e curl.</p>
+<button class="primary full" id="both">Simular BTC + ETH</button></div>
 <div class="box"><h2>Dados de mercado</h2>
 <div class="switch" id="sources"><button data-source="binance" class="active">Binance</button><button data-source="csv">CSV</button><button data-source="demo">Demo</button></div>
 <div id="binance-fields"><div class="formrow"><div><label for="symbol">Par Spot</label><select id="symbol"><option>BTCUSDT</option><option>ETHUSDT</option><option>SOLUSDT</option><option>BNBUSDT</option></select></div><div><label for="interval">Intervalo</label><select id="interval"><option>5m</option><option selected>15m</option><option>30m</option><option>1h</option><option>4h</option><option>1d</option></select></div></div>
@@ -19,13 +24,13 @@
 <div id="demo-fields" class="hidden"><p>1.500 velas fictícias para testar o programa, não para medir rentabilidade real.</p></div>
 </div>
 <div class="box"><h2>Parâmetros de simulação</h2>
-<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.5.1</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 5 ou 15 min. Até 4 h por posição, com revisão a cada vela.</p></div>
-<div id="classic" class="field hidden"><label for="group">Velas por operação</label><select id="group"><option value="1">1 · intervalo original</option><option value="4">4 · 15 min vira 1 h</option><option value="16">16 · 15 min vira 4 h</option></select><p>O treino precisa de pelo menos 600 velas após agrupar.</p></div>
+<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.6.0</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 5 ou 15 min. Até 4 h por posição, com revisão a cada vela.</p></div>
+<div class="field" id="duration"><label for="days">Teste no histórico selecionado</label><select id="days"><option value="">Segunda metade</option><option value="1">Último dia</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select><p>Reserve pelo menos 300 velas anteriores para treino.</p></div><div id="classic" class="field hidden"><label for="group">Velas por operação</label><select id="group"><option value="1">1 · intervalo original</option><option value="4">4 · 15 min vira 1 h</option><option value="16">16 · 15 min vira 4 h</option></select><p>O treino precisa de pelo menos 600 velas após agrupar.</p></div>
 <div class="field"><label for="capital">Capital (moeda de cotação)</label><input type="number" id="capital" value="100" min=".01" step=".01"></div>
 <div class="formrow"><div><label for="fraction">Exposição (%)</label><input type="number" id="fraction" value="10" min=".01" max="100" step=".01"></div><div><label for="min_order">Ordem mínima</label><input type="number" id="min_order" value="5" min=".01" step=".01"></div></div>
 <div class="formrow"><div><label for="fee">Taxa/lado (%)</label><input type="number" id="fee" value=".10" min="0" max="9.99" step=".01"></div><div><label for="slippage">Slippage/lado (%)</label><input type="number" id="slippage" value=".05" min="0" max="9.99" step=".01"></div></div>
 <div class="field"><label for="drawdown">Suspender ao perder (%)</label><input type="number" id="drawdown" value="10" min=".01" max="100" step=".01"></div>
-<button id="run" class="primary full">Executar pesquisa</button><p id="message" role="status">Nenhuma ordem real será enviada.</p>
+<button id="run" class="primary full">Executar pesquisa</button>
 </div>
 </aside>
 <div class="main">
@@ -36,7 +41,8 @@
 <div class="box metric"><span>Operações executadas</span><strong id="trades">—</strong></div>
 <div class="box metric"><span>Drawdown máximo</span><strong id="dd">—</strong></div>
 </div>
-<div id="dyn" class="box hidden"><h2>Saída dinâmica</h2><p id="context"></p><div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Saldo</th><th>Retorno</th><th>Operações</th><th>Vitórias</th><th>Duração média</th><th>Drawdown</th></tr></thead><tbody id="books"></tbody></table></div>
+<div id="batch" class="box hidden"><h2>Comparação automática · contas separadas</h2><div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Operações BTC</th><th>Retorno BTC</th><th>Operações ETH</th><th>Retorno ETH</th></tr></thead><tbody id="pairs"></tbody></table></div><label for="pair">Ver detalhes e indicadores do par</label><select id="pair"></select></div>
+<div id="dyn" class="box hidden"><h2>Saída dinâmica</h2><p id="period"></p><p id="assessment"></p><p id="context"></p><div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Saldo</th><th>Retorno</th><th>Operações</th><th>Vitórias</th><th>Duração média</th><th>Drawdown</th><th>Custos</th><th>Tempo exposto</th><th>Op./semana</th><th>Blocos positivos</th></tr></thead><tbody id="books"></tbody></table></div>
  <h2 style="margin-top:22px">Auditoria das decisões · estratégia principal</h2>
 <p>Uma linha por motivo e bloco de teste. Cada vela conta uma vez, pelo primeiro motivo aplicável. O retorno hipotético de 4 h inclui custos e pode diferir da saída dinâmica. Janelas sobrepostas não podem ser somadas. Compare o erro absoluto médio do modelo com o de prever retorno líquido zero. Menor é melhor.</p>
 <div class="tablewrap"><table><thead><tr><th>Bloco</th><th>Decisão</th><th>Total</th><th>Sem 4 h</th><th>Positivas</th><th>Negativas</th><th>Neutras</th><th>% positivas</th><th>Previsão média</th><th>Realizado médio</th><th>Erro modelo</th><th>Erro zero</th></tr></thead><tbody id="decisions"></tbody></table></div>
@@ -73,7 +79,7 @@ const fmt=(n,d=2)=>n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFrac
 const pct=n=>n===null?'—':fmt(n*100)+'%';
 const num=n=>n===null?'—':fmt(n,3);
 const val=id=>{const x=el(id); if(!x.checkValidity()||x.value==='')throw Error('Confira o campo '+x.previousElementSibling.textContent); return Number(x.value);};
-el('mode').onchange=()=>{const dyn=el('mode').value==='dynamic';el('classic').classList.toggle('hidden',dyn);el('hint').classList.toggle('hidden',!dyn)};
+el('mode').onchange=()=>{const dyn=el('mode').value==='dynamic';el('duration').classList.toggle('hidden',!dyn);el('classic').classList.toggle('hidden',dyn);el('hint').classList.toggle('hidden',!dyn)};
 function inspectReport(r){
  const select=el('variant'),filter=el('filter'),which=el('which');
  select.replaceChildren(...r.results.map((s,i)=>new Option(s.name+' ('+s.trades+')',i)));
@@ -121,13 +127,77 @@ function inspectReport(r){
  el('prev').onclick=()=>{which.selectedIndex--;trace()};el('next').onclick=()=>{which.selectedIndex++;trace()};
  select.onchange=filter.onchange=refresh;which.onchange=trace;refresh();
 }
+const day=86400000;
+function periodStats(r){
+ const n=r.folds.reduce((a,f)=>a+f.test,0),end=r.last_test+r.step_ms;
+ const ledgers=[r.ledger,...r.comparison_ledgers];
+ r.period={start_utc:new Date(end-r.candles*r.step_ms).toISOString(),test_utc:new Date(r.first_test).toISOString(),end_exclusive_utc:new Date(end).toISOString(),training_days:(r.candles-n)*r.step_ms/day,test_days:n*r.step_ms/day};
+ r.results.forEach((s,i)=>{
+  s.return=s.equity/r.initial-1;
+  s.costs=ledgers[i].reduce((a,t)=>a+t.cost_impact,0);
+  s.exposure_time=s.bars_held/n;
+  s.trades_per_week=s.trades*7/r.period.test_days;
+  s.active_blocks=s.points.slice(1).filter((v,j)=>v!==s.points[j]).length;
+  s.positive_blocks=s.points.slice(1).filter((v,j)=>v>s.points[j]).length;
+ });
+}
+function periodView(r){
+ const p=r.period, s=r.results[0],alt=r.results[5];
+ el('period').textContent='Treino inicial · '+fmt(p.training_days,2)+' dias   |   Teste · '+fmt(p.test_days,2)+' dias   |   '+p.test_utc.slice(0,16).replace('T',' ')+' até '+p.end_exclusive_utc.slice(0,16).replace('T',' ')+' UTC (fim exclusivo)';
+ el('assessment').textContent='Principal · '+s.trades+' operações, '+fmt(s.bars_held*r.step_ms/60000,0)+' min em posição. '+(s.trades<2?'Amostra insuficiente para avaliar recorrência. ':'')+'Sem os dois filtros adicionais, a Dinâmica 0.4 fez '+alt.trades+' operações e retornou '+pct(alt.return)+'. As alternativas usam contas independentes. Frequência semanal é uma média.';
+}
+let batch=[];
+function showPair(i){
+ const r=batch[i];datasetLabel=r.dataset;currentSource=r.source;currentConfig=r.config;render(r);
+}
+el('pair').onchange=()=>showPair(Number(el('pair').value));
+function showBatch(rows){
+ batch=rows;
+ el('batch').classList.toggle('hidden',rows.length<2);
+ el('pair').replaceChildren(...rows.map((r,i)=>new Option(r.dataset,i)));
+ el('pairs').replaceChildren();
+ if(rows.length===2){
+  rows[0].results.forEach((s,i)=>{
+   const tr=el('pairs').insertRow();
+   const other=rows[1].results[i];
+   for(const v of [s.name,s.trades,pct(s.return),other.trades,pct(other.return)])tr.insertCell().textContent=v;
+  });
+ }
+ showPair(0);
+}
+el('both').onclick=async()=>{
+ const msg=el('message');
+ const controls=Array.from(document.querySelectorAll('aside button,aside input,aside select')).filter(x=>!x.disabled);
+ try{
+  const days=Number(el('autoDays').value);
+  const end=Math.floor((Date.now()-60000)/day)*day;
+  const q=new URLSearchParams({mode:'dynamic',interval:'15m',days,start:end-(days+60)*day,end,capital:val('capital'),fraction:val('fraction')/100,min_order:val('min_order'),fee:val('fee')/100,slippage:val('slippage')/100,drawdown:val('drawdown')/100});
+  controls.forEach(x=>x.disabled=true);
+  const rows=[],errors=[];
+  for(const symbol of ['BTCUSDT','ETHUSDT']){
+   msg.className='working';msg.textContent='Baixando e simulando '+symbol+'…';
+   q.set('symbol',symbol);
+   try{
+    const response=await fetch('/api/binance?'+q,{method:'POST',body:''});
+    const r=await response.json();if(!response.ok)throw Error(r.error||'Falha na consulta');
+    periodStats(r);rows.push({...r,dataset:symbol+' 15m',source:'binance',config:Object.fromEntries(q)});
+   }catch(e){errors.push(symbol+' — '+e.message)}
+  }
+  if(rows.length)showBatch(rows);
+  msg.className=errors.length?'error':'working';
+  msg.textContent=errors.length?errors.join(' · ')+(rows.length?' · Apenas um par disponível.':' · Sem novo resultado. Use CSV se necessário.'):'18 simulações concluídas. Exportar JSON inclui os dois pares.';
+ }catch(e){msg.className='error';msg.textContent=e.message}
+ finally{controls.forEach(x=>x.disabled=false)}
+};
+
 function dynamicReport(r){
+ periodStats(r);periodView(r);
  inspectReport(r);
  el('context').textContent=(r.flow?'Fluxo agressor e contagem de negócios disponíveis.':'Sem fluxo agressor. Usando preços e volume.')+' Dados de '+r.step_ms/60000+' min. O gráfico patrimonial mostra as três primeiras estratégias. O comparativo usa a mesma exposição inicial e o mesmo limite de perda.';
  const books=el('books');books.replaceChildren();
  for(const s of r.results){
  const tr=books.insertRow();
- for(const v of [s.name,fmt(s.equity,4),pct(s.equity/r.initial-1),s.trades,s.wins,s.trades?fmt(s.bars_held*r.step_ms/60000/s.trades,1)+' min':'—',pct(s.drawdown)])tr.insertCell().textContent=v;
+ for(const v of [s.name,fmt(s.equity,4),pct(s.equity/r.initial-1),s.trades,s.wins,s.trades?fmt(s.bars_held*r.step_ms/60000/s.trades,1)+' min':'—',pct(s.drawdown),fmt(s.costs,4),pct(s.exposure_time),fmt(s.trades_per_week),s.positive_blocks+"/4"])tr.insertCell().textContent=v;
  }
  const decisions=el('decisions');
  decisions.replaceChildren();
@@ -212,9 +282,10 @@ function draw(){
 }
 window.addEventListener('resize',draw);
 el('run').addEventListener('click',async()=>{
- const button=el('run'), message=el('message');button.disabled=true;el('export').disabled=true;message.className='working';message.textContent='Carregando dados e avaliando janelas...';
+ const button=el('run'), message=el('message');button.disabled=true;el('both').disabled=true;el('export').disabled=true;message.className='working';message.textContent='Carregando dados e avaliando janelas...';
  try{
  const q=new URLSearchParams({mode:el('mode').value,group:el('group').value,capital:val('capital'),fraction:val('fraction')/100,min_order:val('min_order'),fee:val('fee')/100,slippage:val('slippage')/100,drawdown:val('drawdown')/100});
+ if(q.get('mode')==='dynamic'&&el('days').value)q.set('days',el('days').value);
  let body='', label=''; const activeSource=source; for(const b of document.querySelectorAll('[data-source]'))b.disabled=true;
  if(activeSource==='binance'){
  const a=Date.parse(el('start').value+'T00:00:00Z'),b=Date.parse(el('end').value+'T00:00:00Z');
@@ -229,11 +300,11 @@ el('run').addEventListener('click',async()=>{
  for(const b of document.querySelectorAll('[data-source]'))b.disabled=true;
  const response=await fetch('/api/'+activeSource+'?'+q.toString(),{method:'POST',headers:{'Content-Type':'text/plain'},body});
  const result=await response.json();if(!response.ok)throw Error(result.error||'Falha na pesquisa.');
- datasetLabel=label;currentSource=activeSource;currentConfig=Object.fromEntries(q.entries());render(result);message.textContent='Pesquisa concluída. Nenhuma ordem real executada.';message.className='working';
+ batch=[];el('batch').classList.add('hidden');datasetLabel=label;currentSource=activeSource;currentConfig=Object.fromEntries(q.entries());render(result);message.textContent='Pesquisa concluída. Nenhuma ordem real executada.';message.className='working';
  }catch(e){message.textContent=e.message;message.className='error';if(current)el('export').disabled=false;}
- finally{button.disabled=false;for(const b of document.querySelectorAll('[data-source]'))b.disabled=false;}
+ finally{button.disabled=false;el('both').disabled=false;for(const b of document.querySelectorAll('[data-source]'))b.disabled=false;}
 });
-el('export').addEventListener('click',()=>{if(!current)return;const blob=new Blob([JSON.stringify({dataset:datasetLabel,source:currentSource,config:currentConfig,...current},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rv-quanttrade-research.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+el('export').addEventListener('click',()=>{if(!current)return;const blob=new Blob([JSON.stringify(batch.length===2?{reports:batch}:{dataset:datasetLabel,source:currentSource,config:currentConfig,...current},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rv-quanttrade-research.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
 </script>
 </body>
 </html>

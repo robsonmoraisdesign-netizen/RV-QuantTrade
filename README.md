@@ -1,4 +1,12 @@
-# RV-QuantTrade 0.5.1
+# RV-QuantTrade 0.6.0
+
+Abra o executável e clique em **Simular BTC + ETH**. O painel consulta dados públicos de 15 minutos até o início do dia UTC. Reserva 60 dias de histórico inicial e testa os últimos 1, 7, 30 ou 90 dias completos em quatro blocos com treino crescente. Cada par usa seu próprio ajuste e capital simulado. A exportação conjunta contém reports com um resultado por par. Se uma consulta falhar, o painel identifica o erro e permite analisar o par disponível. O modo manual mantém a divisão ao meio ou usa os dias finais escolhidos, com pelo menos 300 velas anteriores. A comparação automática independe da fonte e método manuais.
+
+As nove contas incluem três variações da entrada principal com a mesma saída dinâmica. Só regime retira a exigência de amplitude, Regime + 0,5 ATR reduz o limite à metade e Só 1 ATR retira o veto de tendência. Todas exigem previsão líquida positiva. A estratégia principal permanece a mesma para permitir a comparação. O painel informa frequência semanal média, custos, tempo em posição e blocos positivos. As contas são experimentos independentes e seus lucros não podem ser somados.
+
+O teste histórico inclui maio a outubro de 2026, com maio a julho como treino inicial e agosto a outubro para avaliação. Os arquivos stress repetem a simulação com taxa e deslizamento 50% maiores. O arquivo resumo.csv compara os cenários de custo original. Janeiro de 2025 está contido na série plurianual. O teste de interface usa resposta simulada para a consulta dupla. A coleta histórica utiliza os arquivos públicos verificados da Binance.
+
+## Versão 0.5.1
 
 A auditoria de decisões do modo dinâmico mostra por bloco o primeiro motivo de cada ação, inclusive posições ocupadas e saídas. A taxa de janelas positivas considera apenas horizontes completos de 4 h, da abertura até o último fechamento, com custos. O simulador pode sair antes. O CSV e o JSON (decision_audit) separam janelas incompletas. A auditoria é retrospectiva e não altera os sinais. Janeiro de 2025 é reprocessado separadamente como teste de regressão e já faz parte do histórico maior.
 

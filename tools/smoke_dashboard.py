@@ -28,7 +28,7 @@ try:
     req=urllib.request.Request(url+"api/demo?mode=dynamic",data=b"",method="POST")
     with urllib.request.urlopen(req,timeout=20) as response:
         report=json.load(response)
-    assert report["mode"]=="dynamic" and len(report["results"])==6
+    assert report["mode"]=="dynamic" and len(report["results"])==9
     assert report["results"][0]["trades"]==len(report["ledger"])
     audit=report["decision_audit"]
     assert sum(d["positive"] for d in audit)==report["positive_4h"]
@@ -37,6 +37,9 @@ try:
         assert sum(d["decisions"] for d in audit if d["fold"]==i)==fold["test"]
     for d in audit:
         assert d["positive"]+d["negative"]+d["flat"]==d["evaluated"]==d["decisions"]-d["incomplete"]
+    with urllib.request.urlopen(urllib.request.Request(url+"api/demo?mode=dynamic&days=7",data=b""),timeout=25) as response:
+        week=json.load(response)
+    assert sum(f["test"] for f in week["folds"])==672
     if "--browser" in sys.argv:
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
@@ -46,7 +49,7 @@ try:
             page.click('[data-source="demo"]')
             page.click('#run')
             page.wait_for_selector('#books tr')
-            assert page.locator('#books tr').count()==6
+            assert page.locator('#books tr').count()==9
             assert page.locator('#decisions tr').count()==len(audit)
             with page.expect_download() as download:
                 page.click('#auditCsv')
@@ -57,6 +60,17 @@ try:
             page.select_option('#mode','fixed')
             page.click('#run')
             page.wait_for_selector('#models tr.selected')
+            page.route("**/api/binance?*",lambda route: route.fulfill(json=week))
+            page.select_option("#autoDays","7")
+            page.click("#both")
+            page.wait_for_selector("#pairs tr")
+            assert page.locator("#pairs tr").count()==9
+            page.select_option("#pair","1")
+            assert "ETHUSDT" in page.inner_text("#dataset")
+            assert "7,00 dias" in page.inner_text("#period")
+            with page.expect_download() as saved:
+                page.click("#export")
+            assert len(json.loads(saved.value.path().read_text())["reports"])==2
             browser.close()
     print("Dashboard localhost HTTP and walk-forward JSON smoke test passed")
 finally:

@@ -107,7 +107,7 @@ impl Account{
             else if mode==3 && r[i-1].close<=peak*0.99 {"stop móvel 1%"}
             else if mode==4 && r[i-1].close<=r[p.index].open*(1.0-2.0*p.ctx.risk) {"stop de volatilidade"}
             else if mode!=2&&age>=4*h{"tempo máximo"}
-            else if (mode==0||mode==5)&&short<0.0{"previsão de 1 h negativa"}
+            else if matches!(mode, 0 | 5..=8) && short<0.0{"previsão de 1 h negativa"}
             else{""};
         if !reason.is_empty(){self.close(r,i,r[i].open,r[i].time,reason,c);return "saída nesta abertura";}
         return "posição aberta";
@@ -117,9 +117,16 @@ impl Account{
     let stake=self.cash*c.fraction;
     if stake<c.min_order{return "ordem mínima";}
     let ctx=context(r,i,h);
-    if mode==0 && ctx.regime!="aquecimento" {
-        if matches!(ctx.regime,"baixa"|"reversão de baixa"){return "regime desfavorável";}
-        if score<ctx.risk {return "retorno abaixo de 1 ATR";}
+    if ctx.regime != "aquecimento" {
+        if matches!(mode, 0 | 6 | 7) && matches!(ctx.regime, "baixa" | "reversão de baixa") {
+            return "regime desfavorável";
+        }
+        if matches!(mode, 0 | 8) && score < ctx.risk {
+            return "retorno abaixo de 1 ATR";
+        }
+        if mode == 7 && score < 0.5 * ctx.risk {
+            return "retorno abaixo de 0,5 ATR";
+        }
     }
     self.position=Some(Position{index:i,stake,score,ctx});
     "entrada"
@@ -181,17 +188,35 @@ impl DecisionAudit {
 }
 
 pub fn run(r:&[Candle],c:Config)->Result<String,String>{
-    c.validate()?;validate_spacing(r)?;
-    if !(600..=350000).contains(&r.len()){return Err("Use entre 600 e 350.000 velas".into());}
+    run_window(r, c, None)
+}
+
+/// Some(days) reserves the final days * 24 hours for growing-window evaluation.
+pub fn run_window(r: &[Candle], c: Config, test_days: Option<usize>) -> Result<String, String> {
+    c.validate()?;
+    validate_spacing(r)?;
+    if r.len() > 350000 { return Err("Máximo de 350.000 velas".into()); }
+    if test_days.is_none() && r.len() < 600 {
+        return Err("Use entre 600 e 350.000 velas".into());
+    }
     let step=r[1].time-r[0].time;
     let h=match step{300000=>12,900000=>4,_=>return Err("O modo dinâmico usa dados de 5 ou 15 minutos".into())};
+    let mid = match test_days {
+        None => r.len() / 2,
+        Some(days) => {
+            let n = days.checked_mul(24 * h).ok_or("Duração de teste inválida")?;
+            if n < 4 || n > r.len().saturating_sub(300) {
+                return Err("Reserve pelo menos um dia completo e deixe 300 velas para treino".into());
+            }
+            r.len() - n
+        }
+    };
     let warm=4*h+1;
     let mut x=vec![[0.0;D];warm];
     x.extend((warm..r.len()).map(|i|inputs(r,i,h)));
-    let mut books:[Account;6]=std::array::from_fn(|_|Account::new(c.capital));
+    let mut books:[Account;9]=std::array::from_fn(|_|Account::new(c.capital));
     let mut folds=vec![];let mut missed=vec![];let mut positive=0;
     let mut audit_rows = Vec::new();
-    let mid=r.len()/2;
     for fold in 0..4{
         let start=mid+(r.len()-mid)*fold/4;
         let end=mid+(r.len()-mid)*(fold+1)/4;
@@ -232,9 +257,9 @@ pub fn run(r:&[Candle],c:Config)->Result<String,String>{
         }
         folds.push(format!(r#"{{"train_end":{},"start":{},"test":{},"entries":{},"equity":{}}}"#,r[start-1].time,r[start].time,end-start,entries,books[0].points[fold+1]));
     }
-    let summaries=books.iter().zip(["Dinâmica filtrada","Saída em 4 h","Comprar e manter","Stop móvel","Stop por ATR","Dinâmica 0.4"]).map(|(b,name)|b.summary(name)).collect::<Vec<_>>();
+    let summaries=books.iter().zip(["Dinâmica filtrada","Saída em 4 h","Comprar e manter","Stop móvel","Stop por ATR","Dinâmica 0.4","Só regime","Regime + 0,5 ATR","Só 1 ATR"]).map(|(b,name)|b.summary(name)).collect::<Vec<_>>();
     let comparisons=books[1..].iter().map(|b|format!("[{}]",b.trades.join(","))).collect::<Vec<_>>().join(",");
-    Ok(format!(r#"{{"version":"0.5.1","decision_audit":[{}],"comparison_ledgers":[{}],"mode":"dynamic","initial":{},"candles":{},"step_ms":{},"flow":{},"first_test":{},"last_test":{},"positive_4h":{},"folds":[{}],"results":[{}],"ledger":[{}],"missed":[{}],"settings":{{"fraction":{},"fee":{},"slippage":{},"min_order":{},"max_drawdown":{}}}}}"# ,audit_rows.join(","),comparisons,c.capital,r.len(),step,r[0].flow.is_some(),r[mid].time,r.last().unwrap().time,positive,folds.join(","),summaries.join(","),books[0].trades.join(","),missed.join(","),c.fraction,c.fee,c.slippage,c.min_order,c.max_drawdown))
+    Ok(format!(r#"{{"version":"0.6.0","decision_audit":[{}],"comparison_ledgers":[{}],"mode":"dynamic","initial":{},"candles":{},"step_ms":{},"flow":{},"first_test":{},"last_test":{},"positive_4h":{},"folds":[{}],"results":[{}],"ledger":[{}],"missed":[{}],"settings":{{"fraction":{},"fee":{},"slippage":{},"min_order":{},"max_drawdown":{}}}}}"# ,audit_rows.join(","),comparisons,c.capital,r.len(),step,r[0].flow.is_some(),r[mid].time,r.last().unwrap().time,positive,folds.join(","),summaries.join(","),books[0].trades.join(","),missed.join(","),c.fraction,c.fee,c.slippage,c.min_order,c.max_drawdown))
 }
 
 #[cfg(test)]
@@ -279,6 +304,54 @@ mod tests{
         assert!(report.contains(r#""missed":[]"#));
     }
  }
+ #[test]
+ fn reserve_final_days_without_underflow_or_short_training() {
+    for (step, per_day) in [(900_000u64, 96usize), (300_000, 288)] {
+        let mut r = synthetic(300 + per_day);
+        for (i, b) in r.iter_mut().enumerate() {
+            b.time = i as u64 * step;
+        }
+        let c = Config::default();
+        let report = run_window(&r, c, Some(1)).unwrap();
+        assert!(report.contains(&format!(r#""first_test":{},"#, r[300].time)));
+        assert_eq!(report.matches(&format!(r#""test":{},"#, per_day / 4)).count(), 4);
+        assert_eq!(report.matches(r#""name":"#).count(), 9);
+        assert!(run_window(&r[1..], c, Some(1)).is_err());
+        for bad in [0, 2, usize::MAX] {
+            assert!(run_window(&r, c, Some(bad)).is_err());
+        }
+    }
+ }
+
+ #[test]
+ fn isolate_regime_and_atr_with_shared_dynamic_exit() {
+    let mut r = synthetic(100);
+    for (i, b) in r.iter_mut().enumerate() {
+        b.open = 100.0 + i as f64;
+        b.close = b.open;
+        b.high = b.open + 0.1;
+        b.low = b.open - 0.1;
+    }
+    let c = Config::default();
+    let risk = context(&r, 30, 4).risk;
+    for (mode, threshold) in [(6, 0.01), (7, 0.5), (8, 1.0)] {
+        let mut b = Account::new(c.capital);
+        assert_ne!(b.step(&r, 30, 4, 0.0, 0.01, mode, c), "entrada");
+        if mode != 6 {
+            assert_ne!(b.step(&r, 30, 4, (threshold - 0.01) * risk, 0.01, mode, c), "entrada");
+        }
+        assert_eq!(b.step(&r, 30, 4, threshold * risk, 0.01, mode, c), "entrada");
+        assert_eq!(b.step(&r, 31, 4, risk, -0.01, mode, c), "saída nesta abertura");
+    }
+    r.reverse();
+    assert_eq!(context(&r, 30, 4).regime, "baixa");
+    for mode in [0, 6, 7, 8] {
+        let mut b = Account::new(c.capital);
+        let decision = b.step(&r, 30, 4, 0.1, 0.01, mode, c);
+        assert_eq!(decision, if mode == 8 { "entrada" } else { "regime desfavorável" });
+    }
+ }
+
  #[test]fn no_future(){
     let mut r=synthetic(700);
     let x:Vec<_>=(0..700).map(|i|if i<17{[0.0;D]}else{inputs(&r,i,4)}).collect();
