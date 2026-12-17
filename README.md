@@ -1,10 +1,20 @@
-# RV-QuantTrade 0.6.1
+# RV-QuantTrade 0.7.0
+
+## Pesquisa de estratégias independentes
+
+As contas 12 a 14 usam somente dados já fechados e executam na abertura seguinte, com a mesma fração de capital, custos e trava de risco. A referência de caixa rende zero. O botão **Simular BTC + ETH** compara 14 contas por ativo. O painel mede excesso sobre comprar e manter e saldo sem o maior ganho, mantendo os demais valores de operação fixos. O nome do JSON indica versão e início do teste.
+
+- Tendência de 7 dias. Na virada UTC, entra quando o retorno semanal líquido estimado pela razão dos dois fechamentos supera zero, sai quando o retorno semanal bruto deixa de ser positivo.
+- Rompimento de 7 dias. Entra após fechamento acima da máxima dos sete dias anteriores e sai abaixo da mínima de 48 horas. A vela de decisão fica fora dos extremos.
+- Reversão de 24 horas. Compra abaixo da média de 24 horas menos dois desvios populacionais e sai no retorno à média ou após um dia. O último fechamento comparado fica fora da amostra da média.
+
+O experimento adicional usa janeiro a março de 2026 e avalia os últimos 45 dias. O arquivo custos_150.csv repete quatro recortes com taxa e deslizamento multiplicados por 1,5. O critério de triagem é superar caixa e comprar e manter em ambos os ativos, com custos normais e elevados e queda máxima abaixo de 10%. Um resultado isolado não aprova uma regra. Os períodos já vistos são exploratórios. Nenhuma conta envia ordens.
 
 Previsão 24 h compara previsão líquida positiva e saída em 24 h com a conta de saída fixa de 4 h. A conta 24 h filtrada também exige regime favorável ou lateral e pelo menos 1 ATR. As duas usam regressão própria de 24 h, com pelo menos 100 alvos completos em cada treino. Sem amostra suficiente não abrem posição naquele bloco. Suspensão ou fim dos dados podem antecipar a saída. Novembro de 2026 é uma checagem adicional com treino na primeira metade. A auditoria de decisões continua exclusiva da estratégia principal de 4 h.
 
 Abra o executável e clique em **Simular BTC + ETH**. O painel consulta dados públicos de 15 minutos até o início do dia UTC. Reserva 60 dias de histórico inicial e testa os últimos 1, 7, 30 ou 90 dias completos em quatro blocos com treino crescente. Cada par usa seu próprio ajuste e capital simulado. A exportação conjunta contém reports com um resultado por par. Se uma consulta falhar, o painel identifica o erro e permite analisar o par disponível. O modo manual mantém a divisão ao meio ou usa os dias finais escolhidos, com pelo menos 300 velas anteriores. A comparação automática independe da fonte e método manuais.
 
-As onze contas incluem três variações da entrada principal com a mesma saída dinâmica. Só regime retira a exigência de amplitude, Regime + 0,5 ATR reduz o limite à metade e Só 1 ATR retira o veto de tendência. Todas exigem previsão líquida positiva. A estratégia principal permanece a mesma para permitir a comparação. O painel informa frequência semanal média, custos, tempo em posição e blocos positivos. As contas são experimentos independentes e seus lucros não podem ser somados.
+As primeiras onze contas incluem três variações da entrada principal com a mesma saída dinâmica. Só regime retira a exigência de amplitude, Regime + 0,5 ATR reduz o limite à metade e Só 1 ATR retira o veto de tendência. Todas exigem previsão líquida positiva. A estratégia principal permanece a mesma para permitir a comparação. O painel informa frequência semanal média, custos, tempo em posição e blocos positivos. As contas são experimentos independentes e seus lucros não podem ser somados.
 
 O teste histórico inclui maio a outubro de 2026, com maio a julho como treino inicial e agosto a outubro para avaliação. Os arquivos stress repetem a simulação com taxa e deslizamento 50% maiores. O arquivo resumo.csv compara os cenários de custo original. Janeiro de 2025 está contido na série plurianual. O teste de interface usa resposta simulada para a consulta dupla. A coleta histórica utiliza os arquivos públicos verificados da Binance.
 

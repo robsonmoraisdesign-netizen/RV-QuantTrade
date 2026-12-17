@@ -8,7 +8,7 @@
 </style>
 </head>
 <body>
-<header><div><strong>RV QuantTrade</strong><small>0.6.1</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
+<header><div><strong>RV QuantTrade</strong><small>0.7.0</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
 <main>
 <aside><p id="message" role="status">Nenhuma ordem real será enviada.</p>
 <div class="box"><h2>Comparação automática</h2>
@@ -24,7 +24,7 @@
 <div id="demo-fields" class="hidden"><p>1.500 velas fictícias para testar o programa, não para medir rentabilidade real.</p></div>
 </div>
 <div class="box"><h2>Parâmetros de simulação</h2>
-<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.6.1</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 5 ou 15 min. Principal até 4 h. Duas alternativas testam 24 h.</p></div>
+<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.7.0</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 5 ou 15 min. Principal até 4 h. Duas alternativas testam 24 h.</p></div>
 <div class="field" id="duration"><label for="days">Teste no histórico selecionado</label><select id="days"><option value="">Segunda metade</option><option value="1">Último dia</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select><p>Reserve pelo menos 300 velas anteriores para treino.</p></div><div id="classic" class="field hidden"><label for="group">Velas por operação</label><select id="group"><option value="1">1 · intervalo original</option><option value="4">4 · 15 min vira 1 h</option><option value="16">16 · 15 min vira 4 h</option></select><p>O treino precisa de pelo menos 600 velas após agrupar.</p></div>
 <div class="field"><label for="capital">Capital (moeda de cotação)</label><input type="number" id="capital" value="100" min=".01" step=".01"></div>
 <div class="formrow"><div><label for="fraction">Exposição (%)</label><input type="number" id="fraction" value="10" min=".01" max="100" step=".01"></div><div><label for="min_order">Ordem mínima</label><input type="number" id="min_order" value="5" min=".01" step=".01"></div></div>
@@ -42,7 +42,12 @@
 <div class="box metric"><span>Drawdown máximo</span><strong id="dd">—</strong></div>
 </div>
 <div id="batch" class="box hidden"><h2>Comparação automática · contas separadas</h2><div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Operações BTC</th><th>Retorno BTC</th><th>Operações ETH</th><th>Retorno ETH</th></tr></thead><tbody id="pairs"></tbody></table></div><label for="pair">Ver detalhes e indicadores do par</label><select id="pair"></select></div>
-<div id="dyn" class="box hidden"><h2>Saída dinâmica</h2><p id="period"></p><p id="assessment"></p><p id="context"></p><div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Saldo</th><th>Retorno</th><th>Operações</th><th>Vitórias</th><th>Duração média</th><th>Drawdown</th><th>Custos</th><th>Tempo exposto</th><th>Op./semana</th><th>Blocos positivos</th></tr></thead><tbody id="books"></tbody></table></div>
+<div id="dyn" class="box hidden"><h2>Saída dinâmica</h2><p id="period"></p><p id="assessment"></p><p id="context"></p><div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Saldo</th><th>Retorno</th><th>Operações</th><th>Vitórias</th><th>Duração média</th><th>Drawdown</th><th>Custos</th><th>Tempo exposto</th><th>Op./semana</th><th>Blocos positivos</th><th>Excesso sobre manter (p.p.)</th><th>Saldo sem maior ganho*</th></tr></thead><tbody id="books"></tbody></table></div>
+ <p>* Subtrai o maior ganho líquido sem recalcular o tamanho das outras operações. É uma medida de concentração. O caixa mantém o capital inicial.</p>
+ <details><summary>Como funcionam as três novas estratégias?</summary>
+ <p>Tendência de 7 dias · verifica diariamente se a alta semanal cobriu os custos. Sai quando a variação semanal fica nula ou negativa.</p>
+ <p>Rompimento de 7 dias · entra acima da máxima anterior de sete dias e sai abaixo da mínima anterior de 48 horas.</p>
+ <p>Reversão de 24 h · entra dois desvios abaixo da média diária e sai no retorno à média ou após 24 h. As três usam velas fechadas e podem aguardar histórico suficiente.</p></details>
  <h2 style="margin-top:22px">Auditoria das decisões · estratégia principal</h2>
 <p>Uma linha por motivo e bloco de teste. Cada vela conta uma vez, pelo primeiro motivo aplicável. O retorno hipotético de 4 h inclui custos e pode diferir da saída dinâmica. Janelas sobrepostas não podem ser somadas. Compare o erro absoluto médio do modelo com o de prever retorno líquido zero. Menor é melhor.</p>
 <div class="tablewrap"><table><thead><tr><th>Bloco</th><th>Decisão</th><th>Total</th><th>Sem 4 h</th><th>Positivas</th><th>Negativas</th><th>Neutras</th><th>% positivas</th><th>Previsão média</th><th>Realizado médio</th><th>Erro modelo</th><th>Erro zero</th></tr></thead><tbody id="decisions"></tbody></table></div>
@@ -134,6 +139,8 @@ function periodStats(r){
  r.period={start_utc:new Date(end-r.candles*r.step_ms).toISOString(),test_utc:new Date(r.first_test).toISOString(),end_exclusive_utc:new Date(end).toISOString(),training_days:(r.candles-n)*r.step_ms/day,test_days:n*r.step_ms/day};
  r.results.forEach((s,i)=>{
   s.return=s.equity/r.initial-1;
+  s.excess_pp=100*(s.equity-r.results[2].equity)/r.initial;
+  s.without_best=s.equity-ledgers[i].reduce((m,t)=>Math.max(m,t.pnl),0);
   s.costs=ledgers[i].reduce((a,t)=>a+t.cost_impact,0);
   s.exposure_time=s.bars_held/n;
   s.trades_per_week=s.trades*7/r.period.test_days;
@@ -185,7 +192,7 @@ el('both').onclick=async()=>{
   }
   if(rows.length)showBatch(rows);
   msg.className=errors.length?'error':'working';
-  msg.textContent=errors.length?errors.join(' · ')+(rows.length?' · Apenas um par disponível.':' · Sem novo resultado. Use CSV se necessário.'):'22 simulações concluídas. Exportar JSON inclui os dois pares.';
+  msg.textContent=errors.length?errors.join(' · ')+(rows.length?' · Apenas um par disponível.':' · Sem novo resultado. Use CSV se necessário.'):'28 simulações concluídas. Exportar JSON inclui os dois pares.';
  }catch(e){msg.className='error';msg.textContent=e.message}
  finally{controls.forEach(x=>x.disabled=false)}
 };
@@ -197,7 +204,7 @@ function dynamicReport(r){
  const books=el('books');books.replaceChildren();
  for(const s of r.results){
  const tr=books.insertRow();
- for(const v of [s.name,fmt(s.equity,4),pct(s.equity/r.initial-1),s.trades,s.wins,s.trades?fmt(s.bars_held*r.step_ms/60000/s.trades,1)+' min':'—',pct(s.drawdown),fmt(s.costs,4),pct(s.exposure_time),fmt(s.trades_per_week),s.positive_blocks+"/4"])tr.insertCell().textContent=v;
+ for(const v of [s.name,fmt(s.equity,4),pct(s.equity/r.initial-1),s.trades,s.wins,s.trades?fmt(s.bars_held*r.step_ms/60000/s.trades,1)+' min':'—',pct(s.drawdown),fmt(s.costs,4),pct(s.exposure_time),fmt(s.trades_per_week),s.positive_blocks+"/4",fmt(s.excess_pp,3),fmt(s.without_best,4)])tr.insertCell().textContent=v;
  }
  const decisions=el('decisions');
  decisions.replaceChildren();
@@ -304,7 +311,7 @@ el('run').addEventListener('click',async()=>{
  }catch(e){message.textContent=e.message;message.className='error';if(current)el('export').disabled=false;}
  finally{button.disabled=false;el('both').disabled=false;for(const b of document.querySelectorAll('[data-source]'))b.disabled=false;}
 });
-el('export').addEventListener('click',()=>{if(!current)return;const blob=new Blob([JSON.stringify(batch.length===2?{reports:batch}:{dataset:datasetLabel,source:currentSource,config:currentConfig,...current},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rv-quanttrade-research.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+el('export').addEventListener('click',()=>{if(!current)return;const blob=new Blob([JSON.stringify(batch.length===2?{reports:batch}:{dataset:datasetLabel,source:currentSource,config:currentConfig,...current},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='RV-'+(current.version||'classic')+'-'+(batch.length===2?'BTC-ETH':(currentConfig.symbol||currentSource))+'-'+new Date(current.first_test).toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
 </script>
 </body>
 </html>

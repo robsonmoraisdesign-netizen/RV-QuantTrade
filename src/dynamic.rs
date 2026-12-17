@@ -66,8 +66,56 @@ fn context(r:&[Candle],i:usize,h:usize)->Context {
     }else if efficiency>0.25{"alta"}else if efficiency< -0.25{"baixa"}else{"lateral"};
     Context{regime,risk}
 }
+#[derive(Clone, Copy, Default)]
+struct Rule {
+    enter: bool,
+    exit: Option<&'static str>,
+}
+
+// The observation at j is complete when opening j+1. Compare against
+// windows ending at j-1. Neither features nor thresholds use the fill bar.
+fn price_rules(r: &[Candle], h: usize, c: Config) -> Vec<[Rule; 3]> {
+    use std::collections::VecDeque;
+    let day = 24 * h;
+    let week = 7 * day;
+    let mut highs = VecDeque::<usize>::new();
+    let mut lows = VecDeque::<usize>::new();
+    let mut rules = vec![[Rule::default(); 3]; r.len()];
+    for j in 0..r.len()-1 {
+        let last = r[j].close;
+        let row = &mut rules[j + 1];
+        if j >= week {
+            if r[j + 1].time / 86_400_000 != r[j].time / 86_400_000 {
+                let ratio = last / r[j-week].close;
+                row[0].enter = net(ratio, c) > 0.0;
+                row[0].exit = (ratio <= 1.0).then_some("tendência de 7 dias não positiva");
+            }
+            row[1].enter = last > r[highs[0]].high;
+            row[1].exit = (last < r[lows[0]].low).then_some("perdeu a mínima de 48 h");
+        }
+        if j >= day {
+            // Two centered passes avoid cancellation. Bounded to 96 or 288
+            // bars regardless of file size, with no allocation per window.
+            let bars = &r[j-day..j];
+            let anchor = bars[0].close;
+            let mean = anchor + bars.iter().map(|b| b.close - anchor).sum::<f64>() / day as f64;
+            let variance = bars.iter().map(|b| (b.close - mean).powi(2)).sum::<f64>() / day as f64;
+            row[2].enter = last < mean - 2.0 * variance.sqrt();
+            row[2].exit = (last >= mean).then_some("retorno à média de 24 h");
+        }
+        // Monotone queues keep seven-day highs and two-day lows in O(n).
+        while highs.front().is_some_and(|&k| k + week <= j) { highs.pop_front(); }
+        while highs.back().is_some_and(|&k| r[k].high <= r[j].high) { highs.pop_back(); }
+        highs.push_back(j);
+        while lows.front().is_some_and(|&k| k + 2*day <= j) { lows.pop_front(); }
+        while lows.back().is_some_and(|&k| r[k].low >= r[j].low) { lows.pop_back(); }
+        lows.push_back(j);
+    }
+    rules
+}
+
 #[derive(Clone,Copy)]
-struct Position{index:usize, stake:f64, score:f64,ctx:Context}
+struct Position{index:usize, stake:f64, score:Option<f64>,ctx:Context}
 struct Account{
     cash:f64,peak:f64,dd:f64,halted:bool,position:Option<Position>,trades:Vec<String>,
     wins:usize,points:Vec<f64>,duration:usize,
@@ -97,7 +145,31 @@ impl Account{
     path.push(price);
     let gross=p.stake*(ratio-1.0);
     let cause=if pnl>=0.0{"sem perda"}else if gross>=0.0{"custos superaram o ganho bruto"}else if net(high/entry,c)>0.0{"recuo após máxima positiva"}else{"máxima não cobriu custos"};
-    self.trades.push(format!(r#"{{"open_time":{},"exit_time":{},"bars":{},"open":{},"close":{},"stake":{},"entry_estimate":{},"reason":"{}","cost_impact":{},"pnl":{},"equity":{},"regime":"{}","atr_pct":{},"reward_risk":{},"mfe":{},"mae":{},"gross":{},"diagnosis":"{}","path":{:?}}}"#,r[p.index].time,time,i-p.index,entry,price,p.stake,p.score,reason,gross-pnl,pnl,self.cash,p.ctx.regime,p.ctx.risk,p.score/(2.0*p.ctx.risk.max(1e-8)),high/entry-1.0,low/entry-1.0,gross,cause,path));
+    let estimate = p.score.map_or_else(|| "null".to_owned(), |score| score.to_string());
+    let reward = p.score.map_or_else(|| "null".to_owned(), |score| (score/(2.0*p.ctx.risk.max(1e-8))).to_string());
+    self.trades.push(format!(r#"{{"open_time":{},"exit_time":{},"bars":{},"open":{},"close":{},"stake":{},"entry_estimate":{},"reason":"{}","cost_impact":{},"pnl":{},"equity":{},"regime":"{}","atr_pct":{},"reward_risk":{},"mfe":{},"mae":{},"gross":{},"diagnosis":"{}","path":{:?}}}"#,r[p.index].time,time,i-p.index,entry,price,p.stake,estimate,reason,gross-pnl,pnl,self.cash,p.ctx.regime,p.ctx.risk,reward,high/entry-1.0,low/entry-1.0,gross,cause,path));
+ }
+ fn price_step(&mut self, r: &[Candle], i: usize, h: usize, rule: Rule, timed: bool, c: Config) -> &'static str {
+    if let Some(p) = self.position {
+        let exit = if self.halted {
+            Some("limite de perda")
+        } else if timed && i - p.index >= 24*h {
+            Some("prazo de 24 h")
+        } else {
+            rule.exit
+        };
+        if let Some(reason) = exit {
+            self.close(r, i, r[i].open, r[i].time, reason, c);
+            return "saída nesta abertura";
+        }
+        return "posição aberta";
+    }
+    if self.halted { return "limite de perda"; }
+    if !rule.enter { return "sem sinal"; }
+    let stake = self.cash * c.fraction;
+    if stake < c.min_order { return "ordem mínima"; }
+    self.position = Some(Position { index: i, stake, score: None, ctx: context(r, i, h) });
+    "entrada"
  }
  fn step(&mut self,r:&[Candle],i:usize,h:usize,score:f64,short:f64,mode:usize,c:Config)->&'static str{
     if let Some(p)=self.position{
@@ -130,7 +202,7 @@ impl Account{
             return "retorno abaixo de 0,5 ATR";
         }
     }
-    self.position=Some(Position{index:i,stake,score,ctx});
+    self.position=Some(Position{index:i,stake,score:Some(score),ctx});
     "entrada"
  }
  fn summary(&self,name:&str)->String{
@@ -216,7 +288,8 @@ pub fn run_window(r: &[Candle], c: Config, test_days: Option<usize>) -> Result<S
     let warm=4*h+1;
     let mut x=vec![[0.0;D];warm];
     x.extend((warm..r.len()).map(|i|inputs(r,i,h)));
-    let mut books:[Account;11]=std::array::from_fn(|_|Account::new(c.capital));
+    let rules = price_rules(r, h, c);
+    let mut books:[Account;14]=std::array::from_fn(|_|Account::new(c.capital));
     let mut folds=vec![];let mut missed=vec![];let mut positive=0;
     let mut audit_rows = Vec::new();
     for fold in 0..4{
@@ -236,7 +309,11 @@ pub fn run_window(r: &[Candle], c: Config, test_days: Option<usize>) -> Result<S
             if !daily.is_finite(){return Err("Previsão diária inválida".into());}
             let mut decision="";
             for (mode,b) in books.iter_mut().enumerate(){
-                let action=b.step(r,i,h,if mode>=9 {daily}else{score},short,mode,c);
+                let action = if mode >= 11 {
+                    b.price_step(r, i, h, rules[i][mode-11], mode == 13, c)
+                } else {
+                    b.step(r,i,h,if mode>=9 {daily}else{score},short,mode,c)
+                };
                 if mode==0{decision=action;entries+=usize::from(action=="entrada");}
                 if let Some(p)=b.position{
                     let mark=b.cash+p.stake*net(r[i].close/r[p.index].open,c);
@@ -263,9 +340,9 @@ pub fn run_window(r: &[Candle], c: Config, test_days: Option<usize>) -> Result<S
         }
         folds.push(format!(r#"{{"train_end":{},"start":{},"test":{},"entries":{},"equity":{}}}"#,r[start-1].time,r[start].time,end-start,entries,books[0].points[fold+1]));
     }
-    let summaries=books.iter().zip(["Dinâmica filtrada","Saída em 4 h","Comprar e manter","Stop móvel","Stop por ATR","Dinâmica 0.4","Só regime","Regime + 0,5 ATR","Só 1 ATR","Previsão 24 h","24 h filtrada"]).map(|(b,name)|b.summary(name)).collect::<Vec<_>>();
+    let summaries=books.iter().zip(["Dinâmica filtrada","Saída em 4 h","Comprar e manter","Stop móvel","Stop por ATR","Dinâmica 0.4","Só regime","Regime + 0,5 ATR","Só 1 ATR","Previsão 24 h","24 h filtrada","Tendência 7 dias","Rompimento 7 dias","Reversão 24 h"]).map(|(b,name)|b.summary(name)).collect::<Vec<_>>();
     let comparisons=books[1..].iter().map(|b|format!("[{}]",b.trades.join(","))).collect::<Vec<_>>().join(",");
-    Ok(format!(r#"{{"version":"0.6.1","decision_audit":[{}],"comparison_ledgers":[{}],"mode":"dynamic","initial":{},"candles":{},"step_ms":{},"flow":{},"first_test":{},"last_test":{},"positive_4h":{},"folds":[{}],"results":[{}],"ledger":[{}],"missed":[{}],"settings":{{"fraction":{},"fee":{},"slippage":{},"min_order":{},"max_drawdown":{}}}}}"# ,audit_rows.join(","),comparisons,c.capital,r.len(),step,r[0].flow.is_some(),r[mid].time,r.last().unwrap().time,positive,folds.join(","),summaries.join(","),books[0].trades.join(","),missed.join(","),c.fraction,c.fee,c.slippage,c.min_order,c.max_drawdown))
+    Ok(format!(r#"{{"version":"0.7.0","decision_audit":[{}],"comparison_ledgers":[{}],"mode":"dynamic","initial":{},"candles":{},"step_ms":{},"flow":{},"first_test":{},"last_test":{},"positive_4h":{},"folds":[{}],"results":[{}],"ledger":[{}],"missed":[{}],"settings":{{"fraction":{},"fee":{},"slippage":{},"min_order":{},"max_drawdown":{}}}}}"# ,audit_rows.join(","),comparisons,c.capital,r.len(),step,r[0].flow.is_some(),r[mid].time,r.last().unwrap().time,positive,folds.join(","),summaries.join(","),books[0].trades.join(","),missed.join(","),c.fraction,c.fee,c.slippage,c.min_order,c.max_drawdown))
 }
 
 #[cfg(test)]
@@ -321,7 +398,7 @@ mod tests{
         let report = run_window(&r, c, Some(1)).unwrap();
         assert!(report.contains(&format!(r#""first_test":{},"#, r[300].time)));
         assert_eq!(report.matches(&format!(r#""test":{},"#, per_day / 4)).count(), 4);
-        assert_eq!(report.matches(r#""name":"#).count(), 11);
+        assert_eq!(report.matches(r#""name":"#).count(), 14);
         assert!(run_window(&r[1..], c, Some(1)).is_err());
         for bad in [0, 2, usize::MAX] {
             assert!(run_window(&r, c, Some(bad)).is_err());
@@ -373,6 +450,51 @@ mod tests{
     let w=fit(&x,&r,17,350,96);
     r[350].close*=3.0;
     assert_eq!(w,fit(&x,&r,17,350,96));
+ }
+ #[test]
+ fn rules_use_prior_bars_and_wait_for_history() {
+    let mut r = synthetic(900);
+    for (i, b) in r.iter_mut().enumerate() {
+        b.time = i as u64 * 900_000;
+        b.open = 100.0;
+        b.close = 100.0;
+        b.high = 101.0;
+        b.low = 99.0;
+    }
+    let c = Config::default();
+    let t = 8 * 96;
+    r[t-1].close = 102.0;
+    r[t-1].high = 103.0;
+    r[t].close = 98.0;
+    r[t].low = 97.0;
+    let rules = price_rules(&r, 4, c);
+    assert!(rules[..=672].iter().all(|row| !row[0].enter && !row[1].enter));
+    assert!(rules[t][0].enter && rules[t][1].enter);
+    assert!(rules[t+1][0].exit.is_none());
+    assert!(rules[t+1][1].exit.is_some() && rules[t+1][2].enter);
+    assert!(rules[t+2][2].exit.is_some());
+    assert!(rules[t+96][0].exit.is_some());
+    r[t-1].close = 100.1;
+    assert!(!price_rules(&r, 4, c)[t][0].enter);
+ }
+
+ #[test]
+ fn unmodeled_trades_have_costs_null_forecasts_and_risk_limits() {
+    let mut r = synthetic(800);
+    let c = Config::default();
+    let buy = Rule { enter: true, exit: None };
+    for timed in [true, false] {
+        let mut b = Account::new(100.0);
+        r[196].open = r[100].open;
+        assert_eq!(b.price_step(&r, 100, 4, buy, timed, c), "entrada");
+        assert_eq!(b.price_step(&r, 195, 4, buy, timed, c), "posição aberta");
+        if !timed { b.mark(80.0, c); }
+        assert_eq!(b.price_step(&r, 196, 4, buy, timed, c), "saída nesta abertura");
+        assert!((b.cash - (100.0 + 10.0 * net(1.0, c))).abs() < 1e-9);
+        assert!(b.trades[0].contains(r#""entry_estimate":null"#));
+        assert!(b.trades[0].contains(r#""reward_risk":null"#));
+        if !timed { assert_eq!(b.price_step(&r, 197, 4, buy, timed, c), "limite de perda"); }
+    }
  }
  #[test]fn no_future(){
     let mut r=synthetic(700);

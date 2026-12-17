@@ -28,7 +28,7 @@ try:
     req=urllib.request.Request(url+"api/demo?mode=dynamic",data=b"",method="POST")
     with urllib.request.urlopen(req,timeout=20) as response:
         report=json.load(response)
-    assert report["mode"]=="dynamic" and len(report["results"])==11
+    assert report["mode"]=="dynamic" and len(report["results"])==14
     assert report["results"][0]["trades"]==len(report["ledger"])
     audit=report["decision_audit"]
     assert sum(d["positive"] for d in audit)==report["positive_4h"]
@@ -49,7 +49,7 @@ try:
             page.click('[data-source="demo"]')
             page.click('#run')
             page.wait_for_selector('#books tr')
-            assert page.locator('#books tr').count()==11
+            assert page.locator('#books tr').count()==14
             assert page.locator('#decisions tr').count()==len(audit)
             with page.expect_download() as download:
                 page.click('#auditCsv')
@@ -64,13 +64,16 @@ try:
             page.select_option("#autoDays","7")
             page.click("#both")
             page.wait_for_selector("#pairs tr")
-            assert page.locator("#pairs tr").count()==11
+            assert page.locator("#pairs tr").count()==14
             page.select_option("#pair","1")
             assert "ETHUSDT" in page.inner_text("#dataset")
             assert "7,00 dias" in page.inner_text("#period")
             with page.expect_download() as saved:
                 page.click("#export")
-            assert len(json.loads(saved.value.path().read_text())["reports"])==2
+            assert saved.value.suggested_filename.startswith("RV-0.7.0-BTC-ETH-")
+            paired=json.loads(saved.value.path().read_text())["reports"]
+            assert len(paired)==2 and all(len(r["results"])==14 for r in paired)
+            assert paired[0]["results"][2]["excess_pp"]==0
             browser.close()
     print("Dashboard localhost HTTP and walk-forward JSON smoke test passed")
 finally:

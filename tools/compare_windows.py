@@ -13,6 +13,7 @@ out.mkdir(exist_ok=True)
 
 RESERVE = "202605-202610"
 summary = []
+stressed = []
 
 
 def utc(ms):
@@ -31,7 +32,7 @@ def summarize(symbol, interval, label, report, s, ledger):
     assert abs(s["points"][-1] - s["equity"]) < 1e-6
     return {
         "Par": symbol, "Intervalo": interval, "Versão": report["version"],
-        "Amostra": "Reserva" if label == RESERVE else "Exploratória",
+        "Amostra": "Teste adicional" if label == "202601-202603" else "Exploratória",
         "Período": label.replace("-", " a ") if len(label) == 13 else label[5:] + "/" + label[:4],
         "Início do teste UTC": utc(report["first_test"]),
         "Fim exclusivo UTC": utc(report["last_test"] + step),
@@ -42,6 +43,8 @@ def summarize(symbol, interval, label, report, s, ledger):
         "Líquido (USDT)": s["equity"] - initial,
         "Retorno líquido (%)": 100 * (s["equity"] / initial - 1),
         "Queda máxima (%)": 100 * s["drawdown"],
+        "Excesso sobre manter (p.p.)": 100*(s["equity"]-report["results"][2]["equity"])/initial,
+        "Líquido menos maior ganho sem redimensionar": s["equity"]-initial-max([0]+[t["pnl"] for t in ledger]),
         "Operações": n, "Vitórias": s["wins"],
         "Perdas": sum(t["pnl"] < 0 for t in ledger),
         "Acerto (%)": 100 * s["wins"] / n if n else None,
@@ -72,7 +75,7 @@ def compare(symbol,interval,label,path):
         if tag=="v04":
             old=report["results"][0]
             continue
-        assert report["flow"] and len(report["results"])==11
+        assert report["flow"] and len(report["results"])==14
         audit=report["decision_audit"]
         assert sum(d["positive"] for d in audit)==report["positive_4h"]
         assert sum(d["decisions"] for d in audit)==sum(f["test"] for f in report["folds"])
@@ -91,10 +94,12 @@ def compare(symbol,interval,label,path):
             print("EVAL",symbol,interval,label,s["name"],s["trades"],s["wins"],round(s["equity"],5),round(s["drawdown"],6),round(sum(t["cost_impact"] for t in ledger),5),flush=True)
 
 
-    if label in (RESERVE,"2026-11"):
+    if label in (RESERVE,"2026-11","202601-202603","2025-01"):
         stress=out/f"{symbol}-{interval}-{label}-stress.json"
         subprocess.run(["target/release/rv-quanttrade","dynamic",str(path),"--fee","0.0015","--slippage","0.00075","--report",str(stress)],check=True)
-        for s in json.loads(stress.read_text())["results"]:
+        extra=json.loads(stress.read_text())
+        for s,ledger in zip(extra["results"],[extra["ledger"],*extra["comparison_ledgers"]],strict=True):
+            stressed.append(summarize(symbol,interval,label,extra,s,ledger))
             print("STRESS",symbol,label,s["name"],s["trades"],round(s["equity"],5),round(s["drawdown"],6),flush=True)
 
 
@@ -114,6 +119,7 @@ months=[f"{year}-{m:02d}" for year in range(2022,2026) for m in range(1,13)]
 with ThreadPoolExecutor(max_workers=4) as pool:
     for symbol in ["BTCUSDT","ETHUSDT"]:
         for label,period in [("202201-202302",months[:14]),("202304-202512",months[15:]),
+                             ("202601-202603", [f"2026-{m:02d}" for m in range(1,4)]),
                              (RESERVE, [f"2026-{m:02d}" for m in range(5, 11)])]:
             combined=Path(f"{symbol}-{label}.csv")
             with combined.open("w") as file:
@@ -125,5 +131,8 @@ with ThreadPoolExecutor(max_workers=4) as pool:
         compare(symbol,"5m","2026-04",fetch((symbol,"5m","2026-04")))
 
 
-assert len(summary) == 2 * 6 * 11
+assert len(summary) == 2 * 7 * 14
 save_summary(summary, out / "resumo.csv")
+
+assert len(stressed)==2*4*14
+save_summary(stressed,out / "custos_150.csv")
