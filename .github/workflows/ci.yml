@@ -48,7 +48,7 @@ jobs:
         run: cargo +stable build --release --locked
       - uses: actions/checkout@v4
         with:
-          ref: 07eac481defece58b6a14e7f242192fabfd8fb6b
+          ref: 640cb299c51e1a17f3b2f9498ca8456138a3a44f
           path: old
       - name: Build previous engine
         run: cargo +stable build --manifest-path old/Cargo.toml --release --locked

@@ -8,7 +8,7 @@
 </style>
 </head>
 <body>
-<header><div><strong>RV QuantTrade</strong><small>0.4</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
+<header><div><strong>RV QuantTrade</strong><small>0.5</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
 <main>
 <aside>
 <div class="box"><h2>Dados de mercado</h2>
@@ -19,7 +19,7 @@
 <div id="demo-fields" class="hidden"><p>1.500 velas fictícias para testar o programa, não para medir rentabilidade real.</p></div>
 </div>
 <div class="box"><h2>Parâmetros de simulação</h2>
-<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Saída dinâmica · 0.4</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 5 ou 15 min. Até 4 h por posição, com revisão a cada vela.</p></div>
+<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.5</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 5 ou 15 min. Até 4 h por posição, com revisão a cada vela.</p></div>
 <div id="classic" class="field hidden"><label for="group">Velas por operação</label><select id="group"><option value="1">1 · intervalo original</option><option value="4">4 · 15 min vira 1 h</option><option value="16">16 · 15 min vira 4 h</option></select><p>O treino precisa de pelo menos 600 velas após agrupar.</p></div>
 <div class="field"><label for="capital">Capital (moeda de cotação)</label><input type="number" id="capital" value="100" min=".01" step=".01"></div>
 <div class="formrow"><div><label for="fraction">Exposição (%)</label><input type="number" id="fraction" value="10" min=".01" max="100" step=".01"></div><div><label for="min_order">Ordem mínima</label><input type="number" id="min_order" value="5" min=".01" step=".01"></div></div>
@@ -38,11 +38,19 @@
 </div>
 <div id="dyn" class="box hidden"><h2>Saída dinâmica</h2><p id="context"></p><div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Saldo</th><th>Retorno</th><th>Operações</th><th>Vitórias</th><th>Duração média</th><th>Drawdown</th></tr></thead><tbody id="books"></tbody></table></div>
  <h2 style="margin-top:22px">Períodos positivos sem nova entrada</h2><p id="miss"></p><div id="why"></div><button id="missing">Exportar períodos em CSV</button></div>
- <div class="box chartbox"><h2>Patrimônio por janela de teste</h2><div id="chartempty" class="empty">O gráfico será preenchido após a primeira pesquisa.</div><canvas id="chart" class="hidden" aria-label="Evolução de patrimônio em simulação"></canvas><div id="legend" class="legend hidden"><span><i style="background:#64d8be"></i>Seleção walk-forward</span><span><i style="background:#76a7ff"></i>Operar sempre</span><span><i style="background:#a7b0bf"></i>Caixa</span></div></div>
+ <div class="box hidden" id="inspect">
+<h2>Análise por operação</h2>
+<div class="formrow"><div><label for="variant">Estratégia em análise</label><select id="variant"></select></div><div><label for="filter">Resultado</label><select id="filter"><option value="all">Todos</option><option value="loss">Perdas</option><option value="win">Ganhos</option></select></div></div>
+<div class="tablewrap"><table><thead><tr><th>Regime na entrada</th><th>Operações</th><th>Vitórias</th><th>Custos</th><th>Resultado líquido</th></tr></thead><tbody id="regimes"></tbody></table></div>
+<p id="losses"></p><div class="top"><select id="which" aria-label="Operação" style="flex:1"></select><button id="prev" aria-label="Anterior">←</button><button id="next" aria-label="Próxima">→</button></div>
+<canvas id="trace" aria-label="Variação bruta desde a entrada"></canvas>
+<p id="detail"></p><button id="csvTrades">Exportar operações filtradas</button>
+</div>
+<div class="box chartbox"><h2>Patrimônio por janela de teste</h2><div id="chartempty" class="empty">O gráfico será preenchido após a primeira pesquisa.</div><canvas id="chart" class="hidden" aria-label="Evolução de patrimônio em simulação"></canvas><div id="legend" class="legend hidden"><span><i style="background:#64d8be"></i>Seleção walk-forward</span><span><i style="background:#76a7ff"></i>Operar sempre</span><span><i style="background:#a7b0bf"></i>Caixa</span></div></div>
 <div class="box"><h2>Comparação dos modelos</h2><div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Retorno</th><th>Saldo final</th><th>Trades</th><th>Precisão*</th><th>Recall*</th><th>Brier</th><th>Fator lucro</th><th>Drawdown</th></tr></thead><tbody id="models"><tr><td colspan="9" class="muted">Aguardando resultados.</td></tr></tbody></table></div><p>* Métricas dos sinais emitidos; as ordens podem ser bloqueadas pelo gerenciamento de risco.</p></div>
 <div class="box"><h2>Validação cronológica</h2><div id="folds" class="folds"><p>Quatro janelas de teste sem sobreposição.</p></div></div>
 <div class="box"><h2>Decisões de validação</h2><p id="summary"></p><div id="audit"></div></div>
-<div class="box"><div class="top"><h2>Operações da seleção</h2><button id="download" disabled>Baixar CSV</button></div><div class="tablewrap"><table><thead><tr><th>Abertura UTC</th><th>Modelo</th><th>Posição</th><th>Custos</th><th>Resultado</th><th>Saldo</th></tr></thead><tbody id="ledger"></tbody></table></div><p id="limit"></p></div>
+<div class="box"><div class="top"><h2>Operações da estratégia principal</h2><button id="download" disabled>Baixar CSV</button></div><div class="tablewrap"><table><thead><tr><th>Abertura UTC</th><th>Modelo</th><th>Posição</th><th>Custos</th><th>Resultado</th><th>Saldo</th></tr></thead><tbody id="ledger"></tbody></table></div><p id="limit"></p></div>
 <div class="notice">Pesquisa experimental. Custos e preenchimentos são aproximados; resultados históricos ou fictícios não garantem resultados futuros. Não há acesso à conta, chaves de API ou ordens reais.</div>
 </div>
 </main>
@@ -62,8 +70,56 @@ const pct=n=>n===null?'—':fmt(n*100)+'%';
 const num=n=>n===null?'—':fmt(n,3);
 const val=id=>{const x=el(id); if(!x.checkValidity()||x.value==='')throw Error('Confira o campo '+x.previousElementSibling.textContent); return Number(x.value);};
 el('mode').onchange=()=>{const dyn=el('mode').value==='dynamic';el('classic').classList.toggle('hidden',dyn);el('hint').classList.toggle('hidden',!dyn)};
+function inspectReport(r){
+ const select=el('variant'),filter=el('filter'),which=el('which');
+ select.replaceChildren(...r.results.map((s,i)=>new Option(s.name+' ('+s.trades+')',i)));
+ select.value=String(Math.max(0,r.results.findIndex(s=>s.trades>0)));
+ filter.value='all';
+ let trades=[];
+ function trace(){
+  const t=trades[Number(which.value)], c=el('trace');
+  el('prev').disabled=which.selectedIndex<=0;el('next').disabled=which.selectedIndex>=trades.length-1;
+  c.classList.toggle('hidden',!t);
+  if(!t){el('detail').textContent='Sem operações para este filtro.';return;}
+  const w=c.clientWidth,h=220,scale=window.devicePixelRatio||1;
+  c.width=w*scale;c.height=h*scale;
+  const ctx=c.getContext('2d');ctx.scale(scale,scale);
+  const a=t.path.map(v=>v/t.open-1);
+  let l=0,u=0;for(const v of a){l=Math.min(l,v);u=Math.max(u,v);}
+  const pad=Math.max((u-l)*0.15,.0001);u+=pad;l-=pad;
+  const y=v=>28+(u-v)/(u-l)*150, x=i=>68+(w-88)*i/(a.length-1);
+  ctx.font='12px Segoe UI';ctx.fillStyle='#bdcada';ctx.fillText('Variação bruta · entrada, fechamentos e saída',6,15);
+  for(const v of [u,0,l]){
+   ctx.strokeStyle='#445365';ctx.beginPath();ctx.moveTo(68,y(v));ctx.lineTo(w-20,y(v));ctx.stroke();
+   ctx.fillText(pct(v),1,y(v)+4);
+  }
+  ctx.strokeStyle='#76a7ff';ctx.lineWidth=2;ctx.beginPath();
+  a.forEach((v,i)=>{if(i)ctx.lineTo(x(i),y(v));else ctx.moveTo(x(i),y(v));});ctx.stroke();
+  for(const i of [0,a.length-1]){ctx.fillStyle=i?'#ffbf80':'#64d8be';ctx.beginPath();ctx.arc(x(i),y(a[i]),5,0,Math.PI*2);ctx.fill();}
+  ctx.fillStyle='#bdcada';ctx.fillText('Compra '+fmt(t.open,4),12,207);ctx.textAlign='right';ctx.fillText('Venda '+fmt(t.close,4),w-10,207);
+  el('detail').textContent=t.regime+' · '+t.reason+' · '+t.bars*r.step_ms/60000+' min · bruto '+fmt(t.gross,5)+' · custos '+fmt(t.cost_impact,5)+' · líquido '+fmt(t.pnl,5)+' · melhor variação '+pct(t.mfe)+' · pior '+pct(t.mae)+' · '+t.diagnosis+'.';
+ }
+ function refresh(){
+  const all=[r.ledger,...r.comparison_ledgers][Number(select.value)];
+  trades=all.filter(t=>filter.value==='all'||(filter.value==='loss'?t.pnl<0:t.pnl>0));
+  el('regimes').replaceChildren();
+  const groups=new Map(),losses=new Map();
+  for(const t of trades){
+   const g=groups.get(t.regime)||[0,0,0,0];g[0]++;g[1]+=Number(t.pnl>0);g[2]+=t.cost_impact;g[3]+=t.pnl;groups.set(t.regime,g);
+   if(t.pnl<0)losses.set(t.diagnosis,(losses.get(t.diagnosis)||0)+1);
+  }
+  for(const [name,g] of groups){const row=el('regimes').insertRow();for(const v of [name,g[0],g[1],fmt(g[2],4),fmt(g[3],4)])row.insertCell().textContent=v;}
+  el('losses').textContent=trades.length+' operações · '+Array.from(losses,([k,v])=>v+' × '+k).join(' · ');
+  which.replaceChildren();trades.forEach((t,i)=>which.add(new Option(new Date(t.open_time).toISOString().slice(0,16).replace('T',' ')+' UTC | '+fmt(t.pnl,5),i)));
+  el('csvTrades').disabled=!trades.length;el('csvTrades').onclick=()=>exportRows(trades,'rv-analise.csv');
+  trace();
+ }
+ el('prev').onclick=()=>{which.selectedIndex--;trace()};el('next').onclick=()=>{which.selectedIndex++;trace()};
+ select.onchange=filter.onchange=refresh;which.onchange=trace;refresh();
+}
 function dynamicReport(r){
- el('context').textContent=(r.flow?'Fluxo agressor e contagem de negócios disponíveis.':'Sem fluxo agressor. Usando preços e volume.')+' Dados de '+r.step_ms/60000+' min. O comparativo usa a mesma exposição inicial e o mesmo limite de perda.';
+ inspectReport(r);
+ el('context').textContent=(r.flow?'Fluxo agressor e contagem de negócios disponíveis.':'Sem fluxo agressor. Usando preços e volume.')+' Dados de '+r.step_ms/60000+' min. O gráfico patrimonial mostra as três primeiras estratégias. O comparativo usa a mesma exposição inicial e o mesmo limite de perda.';
  const books=el('books');books.replaceChildren();
  for(const s of r.results){
  const tr=books.insertRow();
@@ -84,11 +140,11 @@ function dynamicReport(r){
  el('download').disabled=!r.ledger.length;
 }
 function render(r){
- const dyn=r.mode==='dynamic';el('dyn').classList.toggle('hidden',!dyn);
+ const dyn=r.mode==='dynamic';el('inspect').classList.toggle('hidden',!dyn);el('dyn').classList.toggle('hidden',!dyn);
  for(const key of ['models','audit'])el(key).closest('.box').classList.toggle('hidden',dyn);
  el('ledger').closest('table').querySelectorAll('th')[1].textContent=dyn?'Saída e duração':'Modelo';
  const legend=el('legend').querySelectorAll('span');
- (dyn?['Saída dinâmica','Saída em 4 h','Comprar e manter']:['Seleção walk-forward','Operar sempre','Caixa']).forEach((name,i)=>legend[i].lastChild.textContent=name);
+ (dyn?['Dinâmica filtrada','Saída em 4 h','Comprar e manter']:['Seleção walk-forward','Operar sempre','Caixa']).forEach((name,i)=>legend[i].lastChild.textContent=name);
  if(dyn){dynamicReport(r);for(const s of r.results)s.return=s.equity/r.initial-1;}
 
  if(!dyn)diagnostics(r);current=r;el('export').disabled=false;const s=r.results[dyn?0:5];
@@ -127,14 +183,14 @@ function diagnostics(r){
 }
 el('download').onclick=()=>exportRows(current.ledger,'rv-operacoes.csv');
 function exportRows(rows,filename){
- const cols=Object.keys(rows[0]);
+ const cols=Object.keys(rows[0]).filter(k=>k!=='path');
  const text=[cols.join(','),...rows.map(t=>cols.map(k=>t[k]).join(','))].join('\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 function draw(){
  if(!current)return;const c=el('chart'),w=c.clientWidth,h=c.clientHeight;if(w<10)return;
  const scale=window.devicePixelRatio||1;c.width=w*scale;c.height=h*scale;const ctx=c.getContext('2d');ctx.scale(scale,scale);
- const series=current.mode==='dynamic'?current.results:[current.results[5],current.results[6],current.results[7]],colors=['#64d8be','#76a7ff','#a7b0bf'];
+ const series=current.mode==='dynamic'?current.results.slice(0,3):[current.results[5],current.results[6],current.results[7]],colors=['#64d8be','#76a7ff','#a7b0bf'];
  const vals=series.flatMap(x=>x.points);let lo=Math.min(...vals),hi=Math.max(...vals),pad=Math.max((hi-lo)*.12,current.initial*.002);lo-=pad;hi+=pad;
  const x=i=>64+i*(w-82)/4,y=v=>10+(hi-v)*(h-40)/(hi-lo);ctx.font='11px Segoe UI';ctx.lineWidth=1;
  for(let k=0;k<=4;k++){let v=lo+(hi-lo)*k/4;ctx.strokeStyle='#303949';ctx.beginPath();ctx.moveTo(64,y(v));ctx.lineTo(w-18,y(v));ctx.stroke();ctx.fillStyle='#9caabd';ctx.fillText(fmt(v,2),3,y(v)+4)}

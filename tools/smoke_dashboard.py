@@ -28,7 +28,7 @@ try:
     req=urllib.request.Request(url+"api/demo?mode=dynamic",data=b"",method="POST")
     with urllib.request.urlopen(req,timeout=20) as response:
         report=json.load(response)
-    assert report["mode"]=="dynamic" and len(report["results"])==3
+    assert report["mode"]=="dynamic" and len(report["results"])==6
     assert report["results"][0]["trades"]==len(report["ledger"])
     if "--browser" in sys.argv:
         from playwright.sync_api import sync_playwright
@@ -39,7 +39,10 @@ try:
             page.click('[data-source="demo"]')
             page.click('#run')
             page.wait_for_selector('#books tr')
-            assert page.locator('#books tr').count()==3
+            assert page.locator('#books tr').count()==6
+            page.select_option('#variant','2')
+            page.wait_for_selector('#trace')
+            page.select_option('#filter','loss')
             page.select_option('#mode','fixed')
             page.click('#run')
             page.wait_for_selector('#models tr.selected')

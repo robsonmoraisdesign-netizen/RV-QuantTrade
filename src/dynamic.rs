@@ -43,7 +43,31 @@ fn fit(x:&[X],r:&[Candle],start:usize,end:usize,horizon:usize)->X {
 fn dot(x:X,w:X)->f64{x.iter().zip(w).map(|(a,b)|a*b).sum()}
 fn net(ratio:f64,c:Config)->f64{ratio*(1.0-c.slippage)/(1.0+c.slippage)*(1.0-c.fee).powi(2)-1.0}
 #[derive(Clone,Copy)]
-struct Position{index:usize, stake:f64, score:f64}
+struct Context { regime:&'static str, risk:f64 }
+
+// Efficiency of a directional move relative to total absolute movement.
+// At decision i the most recent known close is i-1.
+fn context(r:&[Candle],i:usize,h:usize)->Context {
+    if i<4*h+1{return Context{regime:"aquecimento",risk:0.0};}
+    let last=r[i-1].close;
+    let prev=r[i-h-1].close;
+    let first=r[i-4*h-1].close;
+    let mut path=0.0;
+    let mut tr=0.0;
+    for k in i-4*h..i{
+        let prior=r[k-1].close;
+        path+=(r[k].close-prior).abs();
+        tr+=r[k].high.max(prior)-r[k].low.min(prior);
+    }
+    let risk=(tr/(4*h) as f64/last).max(1e-8);
+    let efficiency=(last-first)/path.max(1e-12);
+    let regime=if (last-prev).abs()>risk*last && (prev-first).abs()>risk*last && (last-prev)*(prev-first)<0.0 {
+        if last>prev {"reversão de alta"}else{"reversão de baixa"}
+    }else if efficiency>0.25{"alta"}else if efficiency< -0.25{"baixa"}else{"lateral"};
+    Context{regime,risk}
+}
+#[derive(Clone,Copy)]
+struct Position{index:usize, stake:f64, score:f64,ctx:Context}
 struct Account{
     cash:f64,peak:f64,dd:f64,halted:bool,position:Option<Position>,trades:Vec<String>,
     wins:usize,points:Vec<f64>,duration:usize,
@@ -63,14 +87,27 @@ impl Account{
     self.mark(self.cash,c);
     self.wins+=usize::from(pnl>0.0);
     self.duration+=i-p.index;
-    self.trades.push(format!(r#"{{"open_time":{},"exit_time":{},"bars":{},"open":{},"close":{},"stake":{},"entry_estimate":{},"reason":"{}","cost_impact":{},"pnl":{},"equity":{}}}"#,r[p.index].time,time,i-p.index,r[p.index].open,price,p.stake,p.score,reason,p.stake*(ratio-1.0)-pnl,pnl,self.cash));
+    let entry=r[p.index].open;
+    let mut high=entry.max(price);
+    let mut low=entry.min(price);
+    let mut path=vec![entry];
+    for bar in &r[p.index..i]{
+        high=high.max(bar.high);low=low.min(bar.low);path.push(bar.close);
+    }
+    path.push(price);
+    let gross=p.stake*(ratio-1.0);
+    let cause=if pnl>=0.0{"sem perda"}else if gross>=0.0{"custos superaram o ganho bruto"}else if net(high/entry,c)>0.0{"recuo após máxima positiva"}else{"máxima não cobriu custos"};
+    self.trades.push(format!(r#"{{"open_time":{},"exit_time":{},"bars":{},"open":{},"close":{},"stake":{},"entry_estimate":{},"reason":"{}","cost_impact":{},"pnl":{},"equity":{},"regime":"{}","atr_pct":{},"reward_risk":{},"mfe":{},"mae":{},"gross":{},"diagnosis":"{}","path":{:?}}}"#,r[p.index].time,time,i-p.index,entry,price,p.stake,p.score,reason,gross-pnl,pnl,self.cash,p.ctx.regime,p.ctx.risk,p.score/(2.0*p.ctx.risk.max(1e-8)),high/entry-1.0,low/entry-1.0,gross,cause,path));
  }
  fn step(&mut self,r:&[Candle],i:usize,h:usize,score:f64,short:f64,mode:usize,c:Config)->&'static str{
     if let Some(p)=self.position{
         let age=i-p.index;
+        let peak=if mode==3 {r[p.index..i].iter().fold(r[p.index].open,|v,x|v.max(x.close))}else{0.0};
         let reason=if self.halted{"limite de perda"}else if mode==1&&age>=4*h{"prazo fixo"}
-            else if mode==0&&age>=4*h{"tempo máximo"}
-            else if mode==0&&short<0.0{"previsão de 1 h negativa"}
+            else if mode==3 && r[i-1].close<=peak*0.99 {"stop móvel 1%"}
+            else if mode==4 && r[i-1].close<=r[p.index].open*(1.0-2.0*p.ctx.risk) {"stop de volatilidade"}
+            else if mode!=2&&age>=4*h{"tempo máximo"}
+            else if (mode==0||mode==5)&&short<0.0{"previsão de 1 h negativa"}
             else{""};
         if !reason.is_empty(){self.close(r,i,r[i].open,r[i].time,reason,c);return "saída nesta abertura";}
         return "posição aberta";
@@ -79,7 +116,12 @@ impl Account{
     if mode!=2 && score<=0.0{return "estimativa líquida de 4 h insuficiente";}
     let stake=self.cash*c.fraction;
     if stake<c.min_order{return "ordem mínima";}
-    self.position=Some(Position{index:i,stake,score});
+    let ctx=context(r,i,h);
+    if mode==0 && ctx.regime!="aquecimento" {
+        if matches!(ctx.regime,"baixa"|"reversão de baixa"){return "regime desfavorável";}
+        if score<ctx.risk {return "retorno abaixo de 1 ATR";}
+    }
+    self.position=Some(Position{index:i,stake,score,ctx});
     "entrada"
  }
  fn summary(&self,name:&str)->String{
@@ -95,7 +137,7 @@ pub fn run(r:&[Candle],c:Config)->Result<String,String>{
     let warm=4*h+1;
     let mut x=vec![[0.0;D];warm];
     x.extend((warm..r.len()).map(|i|inputs(r,i,h)));
-    let mut books=[Account::new(c.capital),Account::new(c.capital),Account::new(c.capital)];
+    let mut books:[Account;6]=std::array::from_fn(|_|Account::new(c.capital));
     let mut folds=vec![];let mut missed=vec![];let mut positive=0;
     let mid=r.len()/2;
     for fold in 0..4{
@@ -135,8 +177,9 @@ pub fn run(r:&[Candle],c:Config)->Result<String,String>{
         }
         folds.push(format!(r#"{{"train_end":{},"start":{},"test":{},"entries":{},"equity":{}}}"#,r[start-1].time,r[start].time,end-start,entries,books[0].points[fold+1]));
     }
-    let summaries=books.iter().zip(["Saída dinâmica","Saída em 4 h","Comprar e manter"]).map(|(b,name)|b.summary(name)).collect::<Vec<_>>();
-    Ok(format!(r#"{{"version":"0.4","mode":"dynamic","initial":{},"candles":{},"step_ms":{},"flow":{},"first_test":{},"last_test":{},"positive_4h":{},"folds":[{}],"results":[{}],"ledger":[{}],"missed":[{}],"settings":{{"fraction":{},"fee":{},"slippage":{},"min_order":{},"max_drawdown":{}}}}}"#,c.capital,r.len(),step,r[0].flow.is_some(),r[mid].time,r.last().unwrap().time,positive,folds.join(","),summaries.join(","),books[0].trades.join(","),missed.join(","),c.fraction,c.fee,c.slippage,c.min_order,c.max_drawdown))
+    let summaries=books.iter().zip(["Dinâmica filtrada","Saída em 4 h","Comprar e manter","Stop móvel","Stop por ATR","Dinâmica 0.4"]).map(|(b,name)|b.summary(name)).collect::<Vec<_>>();
+    let comparisons=books[1..].iter().map(|b|format!("[{}]",b.trades.join(","))).collect::<Vec<_>>().join(",");
+    Ok(format!(r#"{{"version":"0.5","comparison_ledgers":[{}],"mode":"dynamic","initial":{},"candles":{},"step_ms":{},"flow":{},"first_test":{},"last_test":{},"positive_4h":{},"folds":[{}],"results":[{}],"ledger":[{}],"missed":[{}],"settings":{{"fraction":{},"fee":{},"slippage":{},"min_order":{},"max_drawdown":{}}}}}"# ,comparisons,c.capital,r.len(),step,r[0].flow.is_some(),r[mid].time,r.last().unwrap().time,positive,folds.join(","),summaries.join(","),books[0].trades.join(","),missed.join(","),c.fraction,c.fee,c.slippage,c.min_order,c.max_drawdown))
 }
 
 #[cfg(test)]
@@ -161,5 +204,34 @@ mod tests{
     let r=synthetic(700);let c=Config::default();let mut b=Account::new(100.0);
     for i in 1..=17 {b.step(&r,i,4,0.01,0.1,0,c);}
     assert_eq!(b.duration,16);assert_eq!(b.trades.len(),1);
+ }
+}
+
+#[cfg(test)]
+mod regimes {
+ use super::*;
+ use crate::data::synthetic;
+ #[test] fn regime_only_uses_closed_bars(){
+    let mut r=synthetic(100);
+    for (i,x) in r.iter_mut().enumerate(){x.close=100.0+i as f64;x.low=x.close-0.1;x.high=x.close+0.1;}
+    assert_eq!(context(&r,30,4).regime,"alta");
+    r[30].close=1.0;
+    assert_eq!(context(&r,30,4).regime,"alta");
+    for (i,x) in r.iter_mut().enumerate(){x.close=200.0-i as f64;x.low=x.close-0.1;x.high=x.close+0.1;}
+    assert_eq!(context(&r,30,4).regime,"baixa");
+    r[29].close+=6.0; r[29].high=r[29].close;
+    assert_eq!(context(&r,30,4).regime,"reversão de alta");
+ }
+ #[test] fn stops_execute_after_observation(){
+    for mode in [3,4]{
+        let mut r=synthetic(100);
+        let c=Config::default();let mut b=Account::new(100.0);
+        assert_eq!(b.step(&r,30,4,0.03,0.01,mode,c),"entrada");
+        r[30].close=r[30].open*0.8;
+        r[31].open=r[30].open*0.85;
+        b.step(&r,31,4,0.03,0.01,mode,c);
+        assert!(b.position.is_none());assert_eq!(b.duration,1);
+        assert!((b.cash-(100.0+10.0*net(0.85,c))).abs()<1e-8);
+    }
  }
 }

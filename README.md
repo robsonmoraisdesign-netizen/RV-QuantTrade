@@ -1,4 +1,20 @@
-# RV-QuantTrade 0.4
+# RV-QuantTrade 0.5
+
+Abra o executável, escolha Dinâmica filtrada e carregue CSVs consecutivos do mesmo par com 5 ou 15 minutos. Use o painel Análise por operação para selecionar a estratégia, filtrar perdas, navegar pelas entradas e exportar o recorte. Os indicadores de topo e as oportunidades sem entrada continuam referentes à estratégia principal. Somente simulação.
+
+## Experimento 0.5
+
+Mantivemos as previsões da versão 0.4. A estratégia principal rejeita baixa e reversão de baixa e exige que o retorno líquido estimado de quatro horas seja pelo menos um ATR relativo. O ATR é a média simples da amplitude verdadeira das últimas quatro horas dividida pelo fechamento anterior. O campo reward_risk é a previsão líquida dividida por dois ATRs relativos. É uma medida de escala, sem garantia de perda máxima.
+
+O regime usa somente barras encerradas. Se o movimento da última hora e o das três anteriores têm direções opostas e ambos excedem um ATR, registra possível reversão. Nos demais casos, o deslocamento de quatro horas dividido pela soma dos movimentos absolutos classifica alta acima de 0,25, baixa abaixo de −0,25 e lateral nos demais casos. São heurísticas experimentais.
+
+O controle Dinâmica 0.4 usa as entradas originais sem os novos filtros. As alternativas de prazo fixo, stop móvel de 1% sobre o maior fechamento desde a entrada e stop de dois ATRs da entrada também usam a regra original. As três encerram em até quatro horas. O sinal do stop é observado no fechamento e executado na abertura seguinte. Cada conta tem saldo próprio e pode entrar em horários diferentes. Comprar e manter usa a mesma exposição inicial e suspensão.
+
+O gráfico de operação liga abertura de entrada, fechamentos e saída em pontos igualmente espaçados. As excursões favorável e adversa usam máximas e mínimas das barras mantidas e o preço de saída. Diagnósticos são retrospectivos. Alcançar um preço máximo não assegura execução nesse preço. No JSON, ledger contém a estratégia principal e comparison_ledgers segue a ordem das demais linhas. O CSV exclui o vetor path.
+
+O CI baixa arquivos mensais oficiais de 2022 a 2025 para BTC e ETH. A primeira metade é histórico inicial e a segunda é avaliada em quatro blocos com treino crescente. Abril de 2026 em 5 min é outro teste independente, também dividido ao meio. O CI verifica o controle contra o binário compilado da 0.4 e reconcilia saldos. Essas amostras incluem períodos já explorados. Resultados de pesquisa não são uma validação prospectiva.
+
+## Histórico de uso do painel e versões anteriores
 
 Simulador local de pesquisa, sem acesso à conta e sem transmissão de ordens. A opção **Saída dinâmica** está selecionada por padrão. Para reproduzir o motor anterior, escolha **Seleção clássica**. As instruções sobre cinco modelos, validação de limiares, grupos fixos e seleção de caixa abaixo se referem ao modo clássico.
 
