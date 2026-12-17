@@ -30,6 +30,13 @@ try:
         report=json.load(response)
     assert report["mode"]=="dynamic" and len(report["results"])==6
     assert report["results"][0]["trades"]==len(report["ledger"])
+    audit=report["decision_audit"]
+    assert sum(d["positive"] for d in audit)==report["positive_4h"]
+    assert sum(d["positive"] for d in audit if d["reason"]!="entrada")==len(report["missed"])
+    for i,fold in enumerate(report["folds"],1):
+        assert sum(d["decisions"] for d in audit if d["fold"]==i)==fold["test"]
+    for d in audit:
+        assert d["positive"]+d["negative"]+d["flat"]==d["evaluated"]==d["decisions"]-d["incomplete"]
     if "--browser" in sys.argv:
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
@@ -40,6 +47,10 @@ try:
             page.click('#run')
             page.wait_for_selector('#books tr')
             assert page.locator('#books tr').count()==6
+            assert page.locator('#decisions tr').count()==len(audit)
+            with page.expect_download() as download:
+                page.click('#auditCsv')
+            assert download.value.suggested_filename=='rv-auditoria.csv'
             page.select_option('#variant','2')
             page.wait_for_selector('#trace')
             page.select_option('#filter','loss')

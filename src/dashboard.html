@@ -8,7 +8,7 @@
 </style>
 </head>
 <body>
-<header><div><strong>RV QuantTrade</strong><small>0.5</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
+<header><div><strong>RV QuantTrade</strong><small>0.5.1</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
 <main>
 <aside>
 <div class="box"><h2>Dados de mercado</h2>
@@ -19,7 +19,7 @@
 <div id="demo-fields" class="hidden"><p>1.500 velas fictícias para testar o programa, não para medir rentabilidade real.</p></div>
 </div>
 <div class="box"><h2>Parâmetros de simulação</h2>
-<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.5</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 5 ou 15 min. Até 4 h por posição, com revisão a cada vela.</p></div>
+<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.5.1</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 5 ou 15 min. Até 4 h por posição, com revisão a cada vela.</p></div>
 <div id="classic" class="field hidden"><label for="group">Velas por operação</label><select id="group"><option value="1">1 · intervalo original</option><option value="4">4 · 15 min vira 1 h</option><option value="16">16 · 15 min vira 4 h</option></select><p>O treino precisa de pelo menos 600 velas após agrupar.</p></div>
 <div class="field"><label for="capital">Capital (moeda de cotação)</label><input type="number" id="capital" value="100" min=".01" step=".01"></div>
 <div class="formrow"><div><label for="fraction">Exposição (%)</label><input type="number" id="fraction" value="10" min=".01" max="100" step=".01"></div><div><label for="min_order">Ordem mínima</label><input type="number" id="min_order" value="5" min=".01" step=".01"></div></div>
@@ -37,6 +37,10 @@
 <div class="box metric"><span>Drawdown máximo</span><strong id="dd">—</strong></div>
 </div>
 <div id="dyn" class="box hidden"><h2>Saída dinâmica</h2><p id="context"></p><div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Saldo</th><th>Retorno</th><th>Operações</th><th>Vitórias</th><th>Duração média</th><th>Drawdown</th></tr></thead><tbody id="books"></tbody></table></div>
+ <h2 style="margin-top:22px">Auditoria das decisões · estratégia principal</h2>
+<p>Uma linha por motivo e bloco de teste. Cada vela conta uma vez, pelo primeiro motivo aplicável. O retorno hipotético de 4 h inclui custos e pode diferir da saída dinâmica. Janelas sobrepostas não podem ser somadas. Compare o erro absoluto médio do modelo com o de prever retorno líquido zero. Menor é melhor.</p>
+<div class="tablewrap"><table><thead><tr><th>Bloco</th><th>Decisão</th><th>Total</th><th>Sem 4 h</th><th>Positivas</th><th>Negativas</th><th>Neutras</th><th>% positivas</th><th>Previsão média</th><th>Realizado médio</th><th>Erro modelo</th><th>Erro zero</th></tr></thead><tbody id="decisions"></tbody></table></div>
+<button id="auditCsv">Exportar auditoria em CSV</button>
  <h2 style="margin-top:22px">Períodos positivos sem nova entrada</h2><p id="miss"></p><div id="why"></div><button id="missing">Exportar períodos em CSV</button></div>
  <div class="box hidden" id="inspect">
 <h2>Análise por operação</h2>
@@ -125,6 +129,15 @@ function dynamicReport(r){
  const tr=books.insertRow();
  for(const v of [s.name,fmt(s.equity,4),pct(s.equity/r.initial-1),s.trades,s.wins,s.trades?fmt(s.bars_held*r.step_ms/60000/s.trades,1)+' min':'—',pct(s.drawdown)])tr.insertCell().textContent=v;
  }
+ const decisions=el('decisions');
+ decisions.replaceChildren();
+ for(const d of r.decision_audit){
+  const row=decisions.insertRow();
+  for(const v of [d.fold,d.reason,d.decisions,d.incomplete,d.positive,d.negative,d.flat,
+   d.evaluated?pct(d.positive/d.evaluated):'—',d.evaluated?pct(d.mean_estimate):'—',d.evaluated?pct(d.mean_net_4h):'—',d.evaluated?pct(d.mae_model):'—',d.evaluated?pct(d.mae_zero):'—'])
+   row.insertCell().textContent=v;
+ }
+ el('auditCsv').onclick=()=>exportRows(r.decision_audit,'rv-auditoria.csv');
  const counts={};for(const m of r.missed)counts[m.reason]=(counts[m.reason]||0)+1;
  el('why').replaceChildren();
  for(const [k,v] of Object.entries(counts)){const p=document.createElement('p');p.textContent=k+' · '+v;el('why').append(p);}

@@ -1,4 +1,6 @@
-# RV-QuantTrade 0.5
+# RV-QuantTrade 0.5.1
+
+A auditoria de decisões do modo dinâmico mostra por bloco o primeiro motivo de cada ação, inclusive posições ocupadas e saídas. A taxa de janelas positivas considera apenas horizontes completos de 4 h, da abertura até o último fechamento, com custos. O simulador pode sair antes. O CSV e o JSON (decision_audit) separam janelas incompletas. A auditoria é retrospectiva e não altera os sinais. Janeiro de 2025 é reprocessado separadamente como teste de regressão e já faz parte do histórico maior.
 
 Abra o executável, escolha Dinâmica filtrada e carregue CSVs consecutivos do mesmo par com 5 ou 15 minutos. Use o painel Análise por operação para selecionar a estratégia, filtrar perdas, navegar pelas entradas e exportar o recorte. Os indicadores de topo e as oportunidades sem entrada continuam referentes à estratégia principal. Somente simulação.
 

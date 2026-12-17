@@ -129,6 +129,57 @@ impl Account{
  }
 }
 
+// Descriptive only. Each opening is assigned to its first decision reason,
+// including position state. Outcomes never feed back into the trading logic.
+#[derive(Default)]
+struct DecisionAudit {
+    positive: usize,
+    negative: usize,
+    flat: usize,
+    incomplete: usize,
+    net_sum: f64,
+    estimate_sum: f64,
+    error_sum: f64,
+    baseline_sum: f64,
+}
+
+impl DecisionAudit {
+    fn observe(&mut self, estimate: f64, realized: Option<f64>) {
+        let Some(value) = realized else {
+            self.incomplete += 1;
+            return;
+        };
+        if value > 0.0 {
+            self.positive += 1;
+        } else if value < 0.0 {
+            self.negative += 1;
+        } else {
+            self.flat += 1;
+        }
+        self.error_sum += (estimate - value).abs();
+        self.baseline_sum += value.abs();
+        self.net_sum += value;
+        self.estimate_sum += estimate;
+    }
+
+    fn json(&self, fold: usize, reason: &'static str) -> String {
+        let evaluated = self.positive + self.negative + self.flat;
+        let mean = |sum: f64| {
+            if evaluated == 0 {
+                "null".to_owned()
+            } else {
+                (sum / evaluated as f64).to_string()
+            }
+        };
+        format!(
+            r#"{{"fold":{},"reason":"{}","decisions":{},"evaluated":{},"positive":{},"negative":{},"flat":{},"incomplete":{},"mean_net_4h":{},"mean_estimate":{},"mae_model":{},"mae_zero":{}}}"#,
+            fold, reason, evaluated + self.incomplete, evaluated, self.positive, self.negative,
+            self.flat, self.incomplete, mean(self.net_sum), mean(self.estimate_sum),
+            mean(self.error_sum), mean(self.baseline_sum)
+        )
+    }
+}
+
 pub fn run(r:&[Candle],c:Config)->Result<String,String>{
     c.validate()?;validate_spacing(r)?;
     if !(600..=350000).contains(&r.len()){return Err("Use entre 600 e 350.000 velas".into());}
@@ -139,12 +190,14 @@ pub fn run(r:&[Candle],c:Config)->Result<String,String>{
     x.extend((warm..r.len()).map(|i|inputs(r,i,h)));
     let mut books:[Account;6]=std::array::from_fn(|_|Account::new(c.capital));
     let mut folds=vec![];let mut missed=vec![];let mut positive=0;
+    let mut audit_rows = Vec::new();
     let mid=r.len()/2;
     for fold in 0..4{
         let start=mid+(r.len()-mid)*fold/4;
         let end=mid+(r.len()-mid)*(fold+1)/4;
         let w1=fit(&x,r,warm,start,h);
         let w4=fit(&x,r,warm,start,4*h);
+        let mut audit = std::collections::BTreeMap::<&'static str, DecisionAudit>::new();
         let mut entries=0;
         for i in start..end {
             let score=net(1.0+dot(x[i],w4),c);
@@ -161,8 +214,9 @@ pub fn run(r:&[Candle],c:Config)->Result<String,String>{
                 }
             }
             // Ex-post diagnostic only. Overlapping four-hour intervals are not additive.
-            if i+4*h<=r.len(){
-                let realized=net(r[i+4*h-1].close/r[i].open,c);
+            let outcome = (i + 4*h <= r.len()).then(|| net(r[i+4*h-1].close/r[i].open, c));
+            audit.entry(decision).or_default().observe(score, outcome);
+            if let Some(realized) = outcome {
                 if realized>0.0{
                     positive+=1;
                     if decision!="entrada"{
@@ -171,6 +225,7 @@ pub fn run(r:&[Candle],c:Config)->Result<String,String>{
                 }
             }
         }
+        audit_rows.extend(audit.into_iter().map(|(reason, stats)| stats.json(fold + 1, reason)));
         for b in &mut books{
             let value=b.position.map_or(b.cash,|p|b.cash+p.stake*net(r[end-1].close/r[p.index].open,c));
             b.points.push(value);
@@ -179,13 +234,51 @@ pub fn run(r:&[Candle],c:Config)->Result<String,String>{
     }
     let summaries=books.iter().zip(["Dinâmica filtrada","Saída em 4 h","Comprar e manter","Stop móvel","Stop por ATR","Dinâmica 0.4"]).map(|(b,name)|b.summary(name)).collect::<Vec<_>>();
     let comparisons=books[1..].iter().map(|b|format!("[{}]",b.trades.join(","))).collect::<Vec<_>>().join(",");
-    Ok(format!(r#"{{"version":"0.5","comparison_ledgers":[{}],"mode":"dynamic","initial":{},"candles":{},"step_ms":{},"flow":{},"first_test":{},"last_test":{},"positive_4h":{},"folds":[{}],"results":[{}],"ledger":[{}],"missed":[{}],"settings":{{"fraction":{},"fee":{},"slippage":{},"min_order":{},"max_drawdown":{}}}}}"# ,comparisons,c.capital,r.len(),step,r[0].flow.is_some(),r[mid].time,r.last().unwrap().time,positive,folds.join(","),summaries.join(","),books[0].trades.join(","),missed.join(","),c.fraction,c.fee,c.slippage,c.min_order,c.max_drawdown))
+    Ok(format!(r#"{{"version":"0.5.1","decision_audit":[{}],"comparison_ledgers":[{}],"mode":"dynamic","initial":{},"candles":{},"step_ms":{},"flow":{},"first_test":{},"last_test":{},"positive_4h":{},"folds":[{}],"results":[{}],"ledger":[{}],"missed":[{}],"settings":{{"fraction":{},"fee":{},"slippage":{},"min_order":{},"max_drawdown":{}}}}}"# ,audit_rows.join(","),comparisons,c.capital,r.len(),step,r[0].flow.is_some(),r[mid].time,r.last().unwrap().time,positive,folds.join(","),summaries.join(","),books[0].trades.join(","),missed.join(","),c.fraction,c.fee,c.slippage,c.min_order,c.max_drawdown))
 }
 
 #[cfg(test)]
 mod tests{
  use super::*;
  use crate::data::synthetic;
+ #[test]
+ fn audit_keeps_losses_flats_and_unfinished_windows_separate() {
+    let mut a = DecisionAudit::default();
+    a.observe(0.5, Some(0.25));
+    a.observe(0.25, Some(-0.625));
+    a.observe(0.0, Some(0.0));
+    a.observe(1.0, None);
+    assert_eq!(a.json(2, "entrada"), r#"{"fold":2,"reason":"entrada","decisions":4,"evaluated":3,"positive":1,"negative":1,"flat":1,"incomplete":1,"mean_net_4h":-0.125,"mean_estimate":0.25,"mae_model":0.375,"mae_zero":0.2916666666666667}"#);
+ }
+
+ #[test]
+ fn empty_audit_does_not_claim_zero_profit() {
+    let mut a = DecisionAudit::default();
+    a.observe(0.5, None);
+    assert!(a.json(4, "entrada").contains(r#""mean_net_4h":null,"mean_estimate":null"#));
+ }
+
+ #[test]
+ fn flat_prices_show_costs_and_complete_denominators() {
+    for (step, evaluated, incomplete) in [(900_000u64, 60, 15), (300_000, 28, 47)] {
+        let mut bars = synthetic(600);
+        for (i, b) in bars.iter_mut().enumerate() {
+            b.time = i as u64 * step;
+            b.open = 100.0;
+            b.close = 100.0;
+            b.high = 100.0;
+            b.low = 100.0;
+        }
+        let report = run(&bars, Config::default()).unwrap();
+        assert_eq!(report.matches(r#""decisions":75"#).count(), 4);
+        assert!(report.contains(&format!(
+            r#""evaluated":{},"positive":0,"negative":{},"flat":0,"incomplete":{}"#,
+            evaluated, evaluated, incomplete
+        )));
+        assert!(report.contains(r#""positive_4h":0"#));
+        assert!(report.contains(r#""missed":[]"#));
+    }
+ }
  #[test]fn no_future(){
     let mut r=synthetic(700);
     let x:Vec<_>=(0..700).map(|i|if i<17{[0.0;D]}else{inputs(&r,i,4)}).collect();

@@ -19,6 +19,12 @@ def compare(symbol,interval,label,path):
             old=report["results"][0]
             continue
         assert report["flow"] and len(report["results"])==6
+        audit=report["decision_audit"]
+        assert sum(d["positive"] for d in audit)==report["positive_4h"]
+        assert sum(d["decisions"] for d in audit)==sum(f["test"] for f in report["folds"])
+        if label=="2025-01":
+            for row in audit:
+                print("CHECKJAN",symbol,json.dumps(row,ensure_ascii=False),flush=True)
         control=report["results"][5]
         for field in ["equity","wins","drawdown","trades"]:
             assert abs(old[field]-control[field])<1e-7,field
@@ -51,4 +57,5 @@ with ThreadPoolExecutor(max_workers=4) as pool:
                 for path in pool.map(fetch,[(symbol,"15m",month) for month in period]):
                     file.write(path.read_text().strip()+"\n")
             compare(symbol,"15m",label,combined)
+        compare(symbol,"15m","2025-01",Path(f"data/{symbol}-15m-2025-01.csv"))
         compare(symbol,"5m","2026-04",fetch((symbol,"5m","2026-04")))
