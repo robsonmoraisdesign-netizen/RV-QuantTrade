@@ -28,7 +28,7 @@ try:
     req=urllib.request.Request(url+"api/demo?mode=dynamic",data=b"",method="POST")
     with urllib.request.urlopen(req,timeout=20) as response:
         report=json.load(response)
-    assert report["mode"]=="dynamic" and len(report["results"])==17
+    assert report["mode"]=="dynamic" and len(report["results"])==18
     assert report["results"][0]["trades"]==len(report["ledger"])
     audit=report["decision_audit"]
     assert sum(d["positive"] for d in audit)==report["positive_4h"]
@@ -55,7 +55,7 @@ try:
             page.click('[data-source="demo"]')
             page.click('#run')
             page.wait_for_selector('#books tr')
-            assert page.locator('#books tr').count()==17
+            assert page.locator('#books tr').count()==18
             assert page.locator('#decisions tr').count()==len(audit)
             with page.expect_download() as download:
                 page.click('#auditCsv')
@@ -70,21 +70,21 @@ try:
             page.select_option("#autoDays","7")
             page.click("#both")
             page.wait_for_selector("#pairs tr")
-            assert page.locator("#pairs tr").count()==17
+            assert page.locator("#pairs tr").count()==18
             page.select_option("#pair","1")
             assert "ETHUSDT" in page.inner_text("#dataset")
             assert "7,00 dias" in page.inner_text("#period")
             with page.expect_download() as saved:
                 page.click("#export")
-            assert saved.value.suggested_filename.startswith("RV-0.8.0-BTC-ETH-")
+            assert saved.value.suggested_filename.startswith("RV-0.8.1-BTC-ETH-")
             paired=json.loads(saved.value.path().read_text())["reports"]
-            assert len(paired)==2 and all(len(r["results"])==17 for r in paired)
+            assert len(paired)==2 and all(len(r["results"])==18 for r in paired)
             assert paired[0]["results"][2]["excess_pp"]==0
             page.select_option("#fastDays","1")
             page.click("#quick")
             page.wait_for_selector("#pairs tr:nth-child(6):last-child")
-            assert page.locator("#quickRows tr").count()==3
-            assert page.input_value("#variant")=="16"
+            assert page.locator("#quickRows tr").count()==4
+            assert page.input_value("#variant")=="17"
             page.select_option("#pair","5")
             assert "DOGEUSDT" in page.inner_text("#dataset")
             with page.expect_download() as saved:

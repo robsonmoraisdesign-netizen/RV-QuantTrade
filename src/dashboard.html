@@ -8,7 +8,7 @@
 </style>
 </head>
 <body>
-<header><div><strong>RV QuantTrade</strong><small>0.8.0</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
+<header><div><strong>RV QuantTrade</strong><small>0.8.1</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
 <main>
 <aside><p id="message" role="status">Nenhuma ordem real será enviada.</p>
 <div class="box"><h2>Operações rápidas</h2>
@@ -29,7 +29,7 @@
 <div id="demo-fields" class="hidden"><p>1.500 velas fictícias para testar o programa, não para medir rentabilidade real.</p></div>
 </div>
 <div class="box"><h2>Parâmetros de simulação</h2>
-<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.8.0</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 1, 5 ou 15 min. Principal até 4 h. Duas alternativas testam 24 h.</p></div>
+<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.8.1</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 1, 5 ou 15 min. Principal até 4 h. Duas alternativas testam 24 h.</p></div>
 <div class="field" id="duration"><label for="days">Teste no histórico selecionado</label><select id="days"><option value="">Segunda metade</option><option value="1">Último dia</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select><p>Reserve 580 velas anteriores em 1 min ou 300 nos demais intervalos.</p></div><div id="classic" class="field hidden"><label for="group">Velas por operação</label><select id="group"><option value="1">1 · intervalo original</option><option value="4">4 · 15 min vira 1 h</option><option value="16">16 · 15 min vira 4 h</option></select><p>O treino precisa de pelo menos 600 velas após agrupar.</p></div>
 <div class="field"><label for="capital">Capital (moeda de cotação)</label><input type="number" id="capital" value="100" min=".01" step=".01"></div>
 <div class="formrow"><div><label for="fraction">Exposição (%)</label><input type="number" id="fraction" value="10" min=".01" max="100" step=".01"></div><div><label for="min_order">Ordem mínima</label><input type="number" id="min_order" value="5" min=".01" step=".01"></div></div>
@@ -49,8 +49,8 @@
 <div id="batch" class="box hidden"><h2>Comparação automática · contas separadas</h2><div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Operações BTC</th><th>Retorno BTC</th><th>Operações ETH</th><th>Retorno ETH</th></tr></thead><tbody id="pairs"></tbody></table></div><label for="pair">Ver detalhes e indicadores do par</label><select id="pair"></select></div>
 <div id="fastCard" class="box hidden"><h2>Operações de até 15 minutos</h2><p id="breakEven"></p>
 <div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Trades</th><th>Vitórias</th><th>Líquido</th><th>Custos</th><th>Minutos por trade</th><th>Queda máxima</th></tr></thead><tbody id="quickRows"></tbody></table></div>
-<details open><summary>Decisões do seletor adaptativo</summary><p id="skips"></p><button id="saveSelector">Exportar decisões por bloco</button></details>
-<p>O seletor avalia impulso, recuperação ou espera. As contas de sete dias precisam de histórico suficiente. O gráfico e a auditoria de 4 h abaixo continuam referentes aos controles originais.</p></div>
+<details open><summary>Decisões do seletor com confirmação</summary><p id="skips"></p><button id="saveSelector">Exportar decisões por bloco</button></details>
+<p>A confirmação exige retorno líquido médio positivo em dois blocos de 20 sinais simulados já encerrados do mesmo tipo. Sem evidência, mantém caixa. As contas de sete dias precisam de histórico suficiente. O gráfico e a auditoria de 4 h abaixo continuam referentes aos controles originais.</p></div>
 <div id="dyn" class="box hidden"><h2>Saída dinâmica</h2><p id="period"></p><p id="assessment"></p><p id="context"></p><div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Saldo</th><th>Retorno</th><th>Operações</th><th>Vitórias</th><th>Duração média</th><th>Drawdown</th><th>Custos</th><th>Tempo exposto</th><th>Op./semana</th><th>Blocos positivos</th><th>Excesso sobre manter (p.p.)</th><th>Saldo sem maior ganho*</th></tr></thead><tbody id="books"></tbody></table></div>
  <p>* Subtrai o maior ganho líquido sem recalcular o tamanho das outras operações. É uma medida de concentração. O caixa mantém o capital inicial.</p>
  <details><summary>Como funcionam as três novas estratégias?</summary>
@@ -97,7 +97,7 @@ el('mode').onchange=()=>{const dyn=el('mode').value==='dynamic';el('duration').c
 function inspectReport(r){
  const select=el('variant'),filter=el('filter'),which=el('which');
  select.replaceChildren(...r.results.map((s,i)=>new Option(s.name+' ('+s.trades+')',i)));
- select.value=isFast(r)?"16":String(Math.max(0,r.results.findIndex(s=>s.trades>0)));
+ select.value=isFast(r)?"17":String(Math.max(0,r.results.findIndex(s=>s.trades>0)));
  filter.value='all';
  let trades=[];
  function trace(){
@@ -196,13 +196,13 @@ function showBatch(rows){
  el('pair').replaceChildren(...rows.map((r,i)=>new Option(r.dataset,i)));
  const body=el('pairs');body.replaceChildren();
  const head=body.closest('table').tHead.rows[0];head.replaceChildren();
- for(const label of (multi?['Par','Impulso','Recuperação','Seletor','Operações do seletor','Custos do seletor','Queda do seletor','Manter']:['Estratégia','Operações BTC','Retorno BTC','Operações ETH','Retorno ETH'])){
+ for(const label of (multi?['Par','Impulso','Recuperação','Sem confirmação','Com confirmação','Operações confirmadas','Custos','Queda','Manter']:['Estratégia','Operações BTC','Retorno BTC','Operações ETH','Retorno ETH'])){
   const th=document.createElement('th');th.textContent=label;head.append(th);
  }
  if(multi){
   for(const r of rows){
-   const s=r.results[16],tr=body.insertRow();
-   for(const v of [r.config.symbol,pct(r.results[14].return),pct(r.results[15].return),pct(s.return),s.trades,fmt(s.costs,4),pct(s.drawdown),pct(r.results[2].return)])tr.insertCell().textContent=v;
+   const s=r.results[17],tr=body.insertRow();
+   for(const v of [r.config.symbol,pct(r.results[14].return),pct(r.results[15].return),pct(r.results[16].return),pct(s.return),s.trades,fmt(s.costs,4),pct(s.drawdown),pct(r.results[2].return)])tr.insertCell().textContent=v;
   }
  }else if(rows.length===2){
   rows[0].results.forEach((s,i)=>{
@@ -278,8 +278,8 @@ function render(r){
  (dyn?['Dinâmica filtrada','Saída em 4 h','Comprar e manter']:['Seleção walk-forward','Operar sempre','Caixa']).forEach((name,i)=>legend[i].lastChild.textContent=name);
  if(dyn){dynamicReport(r);for(const s of r.results)s.return=s.equity/r.initial-1;}
 
- if(!dyn)diagnostics(r);current=r;el('export').disabled=false;const s=r.results[isFast(r)?16:dyn?0:5];
- el('equity').previousElementSibling.textContent=isFast(r)?'Saldo · seletor curto':'Capital final · seleção';
+ if(!dyn)diagnostics(r);current=r;el('export').disabled=false;const s=r.results[isFast(r)?17:dyn?0:5];
+ el('equity').previousElementSibling.textContent=isFast(r)?'Saldo · com confirmação':'Capital final · seleção';
  el('equity').textContent=fmt(s.equity,4);el('ret').textContent=pct(s.return);el('ret').className=s.return>0?'good':s.return<0?'bad':'muted';
  el('trades').textContent=s.trades;el('dd').textContent=pct(s.drawdown);
  el('dataset').textContent=datasetLabel+' · '+r.candles+' velas · teste: '+new Date(r.first_test).toISOString().slice(0,10)+' a '+new Date(r.last_test).toISOString().slice(0,10);

@@ -1,4 +1,6 @@
-# RV-QuantTrade 0.8.0
+# RV-QuantTrade 0.8.1
+
+A versão 0.8.1 mantém as três contas rápidas originais e acrescenta a conta 18, Seletor com confirmação. A auditoria selector_audit refere-se à conta 18. Para cada tipo de sinal do seletor, registra operações hipotéticas sem sobreposição dentro do tipo, independentemente do tamanho mínimo ou da suspensão da conta. Usa as últimas 40 encerradas antes da abertura atual, incluindo histórico anterior ao teste. A média dos retornos líquidos sobre a posição precisa ser positiva nos dois grupos sucessivos de 20. O filtro é experimental. Setembro de 2026 é o teste adicional de 1 minuto após analisar junho e novembro.
 
 ## Simulação por minuto
 
