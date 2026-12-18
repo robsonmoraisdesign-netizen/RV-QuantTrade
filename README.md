@@ -1,4 +1,4 @@
-# RV-QuantTrade 0.9.0
+# RV-QuantTrade 0.9.1
 
 ## Treino diário • simulação Spot
 
@@ -17,7 +17,9 @@ As horas UTC não se sobrepõem. O sinal considera a direção e a amplitude da 
 
 O alvo de +0,1% líquido na posição mede o tempo até o primeiro fechamento que o alcança. Não dispara venda. A meta de +10% sobre o saldo de abertura mede o dia inteiro, incluindo custos e dias sem entrada. O teto horário usa conhecimento futuro de todas as horas lucrativas, sem trava por perda ou mínimo, apenas como diagnóstico. Não é previsão. A referência diária compra e vende no mesmo dia e a referência contínua compra uma vez. A queda desde o pico é marcada nos fechamentos. A suspensão impede novas entradas e não força a venda antes do fim da hora. O prejuízo pode ultrapassar o limite. Velas e custos fixos não representam fila, liquidez, latência ou execução garantida.
 
-O CI reconcilia 6 pares e 2 custos nos dados de janeiro a abril de 2026 (60 dias iniciais de treino, últimos 60 de teste). Gera diario.csv, resumo_diario.csv e os 12 JSONs. Há sobreposição com pesquisas anteriores. Resultados históricos não garantem retornos futuros.
+A conta de 24 horas começa com o mesmo saldo em separado. Usa a direção e amplitude do dia anterior com corte de 4%, as mesmas regras de amostra, custos e risco, e mantém cada posição até o fechamento UTC mesmo quando novas entradas são suspensas. No CSV diário as colunas swing_ descrevem essa conta. O painel separa relatórios por versão e reaproveita o histórico das velas.
+
+O CI reconcilia 6 pares e 2 custos nos dados de janeiro a abril e maio a agosto de 2026 (60 e 63 dias iniciais de treino respectivamente, últimos 60 de teste). Gera diario.csv, resumo_diario.csv e 24 JSONs. Há sobreposição com pesquisas anteriores. Resultados históricos não garantem retornos futuros.
 
 # RV-QuantTrade 0.8.1
 

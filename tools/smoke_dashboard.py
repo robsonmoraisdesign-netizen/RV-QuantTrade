@@ -57,6 +57,7 @@ try:
     daily=saved_daily["report"]
     assert len(daily["predictions"])==24 and len(daily["days"])==1 and daily["equity"]==100
     assert daily["days"][0]["oracle_ret"]==0
+    assert len(daily["swing"]["days"])==1 and daily["swing"]["equity"]==100
     if "--browser" in sys.argv:
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
@@ -68,6 +69,7 @@ try:
             page.wait_for_selector("#dBody tr")
             assert page.locator("#pBody tr").count()==24
             assert page.inner_text("#dHits")=="0 / 1"
+            assert "Conta independente" in page.inner_text("#swingSummary")
             page.select_option("#ds","csv")
             page.fill("#dn","1")
             page.set_input_files("#dfiles",{"name":"BTCUSDT-1m-2026-01.csv","mimeType":"text/csv","buffer":candles.encode()})
@@ -101,7 +103,7 @@ try:
             assert "7,00 dias" in page.inner_text("#period")
             with page.expect_download() as saved:
                 page.click("#export")
-            assert saved.value.suggested_filename.startswith("RV-0.9.0-BTC-ETH-")
+            assert saved.value.suggested_filename.startswith("RV-0.9.1-BTC-ETH-")
             paired=json.loads(saved.value.path().read_text())["reports"]
             assert len(paired)==2 and all(len(r["results"])==18 for r in paired)
             assert paired[0]["results"][2]["excess_pp"]==0

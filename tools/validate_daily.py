@@ -12,11 +12,10 @@ import time
 from download_archive import download
 
 PAIRS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT")
-MONTHS = ("2026-01", "2026-02", "2026-03", "2026-04")
+WINDOWS = {"202601-202604": (1, 60), "202605-202608": (5, 63)}
 SCENARIOS = ((1, []), (1.5, ["--fee", "0.0015", "--slippage", "0.00075"]))
 DAY = 86_400_000
 DAYS = 60
-START = int(datetime(2026, 1, 1, tzinfo=timezone.utc).timestamp()) * 1000
 OUT = Path("reports")
 
 
@@ -49,27 +48,43 @@ def close(a, b):
     assert math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-8), (a, b)
 
 
-def audit(symbol, factor, report):
-    days = report["days"]
+def audit(symbol, factor, report, period, method):
+    first_month, train = WINDOWS[period]
+    start_ms = int(datetime(2026, first_month, 1, tzinfo=timezone.utc).timestamp()) * 1000
+    swing = method == "SWING"
+    account = report["swing"] if swing else report
+    days = account["days"]
     assert len(days) == DAYS and "predictions" in report and "models" in report
     initial = report["initial"]
     assert math.isfinite(initial) and initial > 0
     balance = peak = initial
     closing_dd = 0.0
     rows = []
-    common = {"Par": symbol, "Custos (x)": factor}
+    common = {"Par": symbol, "Custos (x)": factor, "Janela": period, "Método": method}
+    assert len(report["predictions"]) == 24 * DAYS
     for i, d in enumerate(days):
-        assert d["date_ms"] == START + (DAYS + i) * DAY, (symbol, i, d["date_ms"])
-        assert all(math.isfinite(d[k]) for k in ("start", "end", "ret", "hold_ret", "costs"))
+        assert d["date_ms"] == start_ms + (train + i) * DAY, (symbol, i, d["date_ms"])
+        reference = report["days"][i]
+        assert d["date_ms"] == reference["date_ms"]
+        hold_ret = reference["hold_ret"]
+        assert math.isfinite(hold_ret)
+        assert all(math.isfinite(d[k]) for k in ("start", "end", "ret", "oracle_ret", "costs"))
         assert d["costs"] >= 0 and d["start"] > 0 and d["end"] >= 0
         assert type(d["trades"]) is int and type(d["wins"]) is int
         assert 0 <= d["wins"] <= d["trades"]
         assert d["hit"] is (d["ret"] >= 0.1)
-        segment=report["predictions"][i*24:(i+1)*24]
-        assert len(segment)==24
-        close(math.prod(1+0.1*max(0,x["actual"]) for x in segment)-1, d["oracle_ret"])
-        assert d["ret"] <= d["oracle_ret"]+1e-9
-        close(sum(x["pnl"] for x in segment),d["end"]-d["start"])
+        assert d["ret"] <= d["oracle_ret"] + 1e-9
+        if swing:
+            assert d["trades"] <= 1
+            close(hold_ret, 0.1 * d["actual"])
+            assert d["trades"] == int(d["action"] == "entrada")
+            close(d["oracle_ret"], 0.1 * max(0, d["actual"]))
+            close(d["ret"], 0.1 * d["actual"] if d["trades"] else 0)
+            assert d["wins"] == int(d["ret"] > 0)
+        else:
+            segment = report["predictions"][i*24:(i+1)*24]
+            close(math.prod(1 + 0.1 * max(0, x["actual"]) for x in segment) - 1, d["oracle_ret"])
+            close(sum(x["pnl"] for x in segment), d["end"] - d["start"])
         close(d["start"], balance)
         close(d["end"] / d["start"] - 1, d["ret"])
         balance = d["end"]
@@ -79,20 +94,25 @@ def audit(symbol, factor, report):
             **common, "Data UTC": date(d["date_ms"]),
             "Início (USDT)": d["start"], "Fim (USDT)": balance,
             "Resultado líquido (USDT)": balance - d["start"],
-            "Teto horário teórico (%)":100*d["oracle_ret"], "Retorno (%)": 100 * d["ret"], "Retorno de referência (%)": 100 * d["hold_ret"],
-            "Excesso (p.p.)": 100 * (d["ret"] - d["hold_ret"]),
+            "Teto horário teórico (%)": None if swing else 100*d["oracle_ret"],
+            "Teto diário teórico (uma decisão, %)": 100*d["oracle_ret"] if swing else None,
+            "Ação diária": d.get("action"), "Previsão diária (fração)": d.get("expected"),
+            "Realizado diário (fração)": d.get("actual"), "Grupo": d.get("bucket"),
+            "Amostras": d.get("n"), "Probabilidade (fração)": d.get("p_win"),
+            "Retorno (%)": 100 * d["ret"], "Retorno de referência (%)": 100 * hold_ret,
+            "Excesso (p.p.)": 100 * (d["ret"] - hold_ret),
             "Operações": d["trades"], "Vitórias": d["wins"], "Custos (USDT)": d["costs"],
             "Retorno de pelo menos 10%": "Sim" if d["hit"] else "Não",
         })
-    close(balance, report["equity"])
+    close(balance, account["equity"])
     close(balance / initial, math.prod(1 + d["ret"] for d in days))
-    assert closing_dd - 1e-8 <= report["drawdown"] <= 1
+    assert closing_dd - 1e-8 <= account["drawdown"] <= 1
     trades = sum(d["trades"] for d in days)
     wins = sum(d["wins"] for d in days)
     costs = sum(d["costs"] for d in days)
     for key, expected in (("trades", trades), ("wins", wins), ("costs", costs)):
-        if key in report:
-            close(report[key], expected)
+        if key in account:
+            close(account[key], expected)
     pos = sum(d["ret"] > 0 for d in days)
     neg = sum(d["ret"] < 0 for d in days)
     flat = sum(d["ret"] == 0 for d in days)
@@ -102,14 +122,17 @@ def audit(symbol, factor, report):
     worst = min(days, key=lambda day: day["ret"])
     upper=max(d["oracle_ret"] for d in days)
     summary = {
-        "Teto horário máximo (%)":100*upper,
+        "Teto horário máximo (%)": None if swing else 100*upper,
+        "Teto diário máximo (uma decisão, %)": 100*upper if swing else None,
+        "Suspensão": "Sim" if account["halted"] else "Não",
+        "Excesso sobre passiva contínua (USDT)": balance - report["hold_equity"],
         "Passiva contínua (USDT)":report["hold_equity"],
         **common, "Início UTC": rows[0]["Data UTC"], "Fim UTC inclusive": rows[-1]["Data UTC"],
-        "Dias de treino inicial": DAYS, "Dias de teste": len(days),
+        "Dias de treino inicial": train, "Dias de teste": len(days),
         "Inicial (USDT)": initial, "Final (USDT)": balance,
         "Resultado líquido (USDT)": balance - initial,
         "Retorno acumulado (%)": 100 * (balance / initial - 1),
-        "Queda máxima (%)": 100 * report["drawdown"],
+        "Queda máxima (%)": 100 * account["drawdown"],
         "Queda máxima em fechamentos diários (%)": 100 * closing_dd,
         "Operações": trades, "Vitórias": wins, "Custos (USDT)": costs,
         "Dias positivos": pos, "Dias negativos": neg, "Dias zerados": flat,
@@ -119,12 +142,14 @@ def audit(symbol, factor, report):
         "Pior dia UTC": date(worst["date_ms"]), "Pior retorno (%)": 100 * worst["ret"],
     }
     # FAST and EVAL likewise use fractional returns and drawdowns in stdout.
-    print("DAILY", symbol, factor, "best", date(best["date_ms"]), round(best["ret"], 8),
+    errors = (["mae", report["mae_model"], "zero", report["mae_zero"]] if not swing else [])
+    print(method, symbol, factor, "best", date(best["date_ms"]), round(best["ret"], 8),
           "worst", date(worst["date_ms"]), round(worst["ret"], 8),
           "positive", pos, "negative", neg, "flat", flat, "hit10", hits,
-          "pnl", round(balance - initial, 8), "drawdown", round(report["drawdown"], 8),
+          "pnl", round(balance - initial, 8), "drawdown", round(account["drawdown"], 8),
           "trades", trades, "wins", wins, "costs", round(costs, 8),
-          "upper",round(upper,8),"hold",round(report["hold_equity"],5),"mae",report["mae_model"],"zero",report["mae_zero"],flush=True)
+          "upper", round(upper, 8), *errors,
+          "hold", round(report["hold_equity"], 5), "period", period, flush=True)
     return rows, summary
 
 
@@ -133,22 +158,26 @@ def main():
     details, summaries = [], []
     with TemporaryDirectory(prefix="rv_daily_") as temp, ThreadPoolExecutor(max_workers=4) as pool:
         root = Path(temp)
-        for symbol in PAIRS:
-            paths = [pool.submit(fetch, root, symbol, m) for m in MONTHS]
-            merged = root / f"{symbol}-15m.csv"
-            with merged.open("w", encoding="utf-8") as f:
-                for job in paths:
-                    f.write(job.result().read_text(encoding="utf-8").strip() + "\n")
-            assert len(merged.read_text().splitlines()) == 2 * DAYS * 96
-            for factor, args in SCENARIOS:
-                dest = OUT / f"{symbol}-daily-{int(factor * 100)}.json"
-                subprocess.run(["target/release/rv-quanttrade", "daily", str(merged),
-                                "--days", str(DAYS), "--report", str(dest), *args],
-                               check=True, stdout=subprocess.DEVNULL)
-                days, summary = audit(symbol, factor, json.loads(dest.read_text(encoding="utf-8")))
-                details.extend(days)
-                summaries.append(summary)
-    assert len(summaries) == len(PAIRS) * len(SCENARIOS) == 12
+        for period, (first_month, train) in WINDOWS.items():
+            months = [f"2026-{m:02d}" for m in range(first_month, first_month + 4)]
+            for symbol in PAIRS:
+                paths = [pool.submit(fetch, root, symbol, m) for m in months]
+                merged = root / f"{symbol}-15m-{period}.csv"
+                with merged.open("w", encoding="utf-8") as f:
+                    for job in paths:
+                        f.write(job.result().read_text(encoding="utf-8").strip() + "\n")
+                assert len(merged.read_text().splitlines()) == (train + DAYS) * 96
+                for factor, args in SCENARIOS:
+                    dest = OUT / f"{symbol}-daily-{period}-{int(factor * 100)}.json"
+                    subprocess.run(["target/release/rv-quanttrade", "daily", str(merged),
+                                    "--days", str(DAYS), "--report", str(dest), *args],
+                                   check=True, stdout=subprocess.DEVNULL)
+                    report = json.loads(dest.read_text(encoding="utf-8"))
+                    for method in ("DAILY", "SWING"):
+                        days, summary = audit(symbol, factor, report, period, method)
+                        details.extend(days)
+                        summaries.append(summary)
+    assert len(summaries) == len(PAIRS) * len(SCENARIOS) * len(WINDOWS) * 2 == 48
     assert len(details) == len(summaries) * DAYS
     write_table(OUT / "diario.csv", details)
     write_table(OUT / "resumo_diario.csv", summaries)

@@ -9,7 +9,7 @@
 </style>
 </head>
 <body>
-<header><div><strong>RV QuantTrade</strong><small>0.9.0</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
+<header><div><strong>RV QuantTrade</strong><small>0.9.1</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
 <nav style="display:flex;gap:10px;margin:16px auto 0;max-width:1500px;padding:0 24px"><button id="tabDaily" class="primary">Treino diário</button><button id="tabLegacy">Comparar 18 estratégias</button></nav>
 <main id="lab">
 <aside><div class="box">
@@ -35,14 +35,15 @@
 <div class="main">
 <div class="top"><div><h1>Consistência diária</h1><p id="dTitle">Simulação por hora com atualização do modelo a cada dia UTC.</p></div><button id="dJson" disabled>Exportar JSON</button></div>
 <div class="metricgrid">
-<div class="box metric"><span>Saldo final · USDT</span><strong id="dBalance">—</strong></div>
+<div class="box metric"><span>Saldo horário final · USDT</span><strong id="dBalance">—</strong></div>
 <div class="box metric"><span>Retorno acumulado</span><strong id="dNet">—</strong></div>
 <div class="box metric"><span>Dias com ganho ≥ 10%</span><strong id="dHits">—</strong></div>
 <div class="box metric"><span>Queda máxima</span><strong id="dRisk">—</strong></div></div>
 <div class="notice" id="dTarget">Meta de teste · 100 → 110 USDT em um dia. O simulador não aumenta a exposição para atingir a meta.</div>
-<div class="box"><h2>Saldo no fechamento diário</h2><p id="dSummary">O saldo passa de um dia para o seguinte. Dias sem operações entram na avaliação.</p><div id="dGraph"></div><p id="dStats"></p></div>
+<div class="box"><h2>Modelo horário · saldo no fechamento diário</h2><p id="dSummary">O saldo passa de um dia para o seguinte. Dias sem operações entram na avaliação.</p><div id="dGraph"></div><p id="dStats"></p></div>
+<div class="box"><h2>Alternativa · decisão a cada 24 h</h2><p id="swingSummary">Conta independente com o mesmo capital e risco. Entra na abertura UTC e sai no fechamento quando a previsão autoriza a compra.</p></div>
 <div class="box"><div class="top"><h2>Resultados por dia</h2><button id="dCsv" disabled>Baixar CSV</button></div>
-<div class="tablewrap" style="max-height:400px"><table><thead><tr><th>Dia UTC</th><th>Inicial</th><th>Final</th><th>Retorno</th><th>Trades</th><th>Vitórias</th><th>Custos</th><th>Meta ≥ 10%</th><th>Teto teórico*</th></tr></thead><tbody id="dBody"></tbody></table></div>
+<div class="tablewrap" style="max-height:400px"><table><thead><tr><th>Dia UTC</th><th>Inicial</th><th>Final</th><th>Retorno</th><th>Trades</th><th>Vitórias</th><th>Custos</th><th>Meta ≥ 10%</th><th>Teto horário*</th><th>Saldo 24 h</th><th>Retorno 24 h</th><th>Decisão 24 h</th><th>Previsão da posição 24 h</th></tr></thead><tbody id="dBody"></tbody></table></div>
 <p>* Cenário impossível de antecipar. Seleciona depois do fato só as horas lucrativas, com os custos e a fração definidos, sem restrições de ordem mínima ou suspensão. Vale apenas para a regra de entrada e saída horária deste teste.</p></div>
 <div class="box"><div class="top"><h2>Previsões e decisões</h2><button id="pCsv" disabled>Baixar previsões</button></div><p id="dModel">O modelo aprende com altas e baixas de maior ou menor amplitude. A previsão de cada dia usa apenas dias anteriores.</p>
 <label for="dPick">Conferir um dia</label><select id="dPick"></select>
@@ -69,7 +70,7 @@
 <div id="demo-fields" class="hidden"><p>1.500 velas fictícias para testar o programa, não para medir rentabilidade real.</p></div>
 </div>
 <div class="box"><h2>Parâmetros de simulação</h2>
-<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.9.0</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 1, 5 ou 15 min. Principal até 4 h. Duas alternativas testam 24 h.</p></div>
+<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.9.1</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 1, 5 ou 15 min. Principal até 4 h. Duas alternativas testam 24 h.</p></div>
 <div class="field" id="duration"><label for="days">Teste no histórico selecionado</label><select id="days"><option value="">Segunda metade</option><option value="1">Último dia</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select><p>Reserve 580 velas anteriores em 1 min ou 300 nos demais intervalos.</p></div><div id="classic" class="field hidden"><label for="group">Velas por operação</label><select id="group"><option value="1">1 · intervalo original</option><option value="4">4 · 15 min vira 1 h</option><option value="16">16 · 15 min vira 4 h</option></select><p>O treino precisa de pelo menos 600 velas após agrupar.</p></div>
 <div class="field"><label for="capital">Capital (moeda de cotação)</label><input type="number" id="capital" value="100" min=".01" step=".01"></div>
 <div class="formrow"><div><label for="fraction">Exposição (%)</label><input type="number" id="fraction" value="10" min=".01" max="100" step=".01"></div><div><label for="min_order">Ordem mínima</label><input type="number" id="min_order" value="5" min=".01" step=".01"></div></div>
@@ -438,16 +439,19 @@ function dailyView(data){
  el('dGraph').innerHTML='<svg viewBox="0 0 780 150" style="width:100%;max-height:225px" role="img" aria-label="Saldo diário em USDT"><path d="M5 '+y(r.initial)+' H707" stroke="#8b9cb0" stroke-dasharray="5 4"/><polyline stroke="#64d8be" fill="none" stroke-width="2.6" points="'+a.map((v,j)=>(5+j*700/n)+','+y(v)).join(' ')+'"/><text x="712" y="'+(y(r.equity)+4)+'" fill="#64d8be" font-size="13">'+fmt(r.equity)+'</text></svg>';
  el('dStats').textContent='Melhor dia '+pct(Math.max(...d.map(x=>x.ret)))+' · pior '+pct(Math.min(...d.map(x=>x.ret)))+' · comprar e manter '+fmt(r.hold_equity,4)+' USDT · caixa '+fmt(r.initial)+' USDT.';
  el('dBody').replaceChildren();el('dPick').replaceChildren();
- for(const x of [...d].reverse()){
+ const swing=r.swing,days24=swing.days;
+ el('swingSummary').textContent='Conta independente · '+fmt(swing.equity,4)+' USDT · '+pct(swing.equity/r.initial-1)+' acumulado · '+days24.filter(x=>x.trades).length+' operações · '+days24.filter(x=>x.ret>0).length+' dias positivos · '+days24.filter(x=>x.ret<0).length+' negativos · melhor dia '+pct(Math.max(...days24.map(x=>x.ret)))+' · queda máxima '+pct(swing.drawdown)+' · meta atingida em '+days24.filter(x=>x.hit).length+' de '+n+' dias.'+(swing.halted?' Entradas suspensas.':'');
+ for(let i=n-1;i>=0;i--){
+  const x=d[i],z=days24[i];
   const date=iso(x.date_ms);
-  line('dBody',[date,fmt(x.start,4),fmt(x.end,4),pct(x.ret),x.trades,x.wins,fmt(x.costs,4),x.hit?'Sim':'Não',pct(x.oracle_ret)]);
+  line('dBody',[date,fmt(x.start,4),fmt(x.end,4),pct(x.ret),x.trades,x.wins,fmt(x.costs,4),x.hit?'Sim':'Não',pct(x.oracle_ret),fmt(z.end,4),pct(z.ret),z.action,z.expected==null?"—":pct(z.expected)]);
   el('dPick').add(new Option(date,x.date_ms));
  }
  showHours();
  const reasons=new Map();for(const p of r.predictions)reasons.set(p.action,(reasons.get(p.action)||0)+1);
  el('dModel').textContent='Erro absoluto médio · modelo '+pct(r.mae_model)+' / previsão zero '+pct(r.mae_zero)+' · Brier '+fmt(r.brier,4)+' · '+Array.from(reasons,([s,k])=>s+' '+k).join(' · ');
- const file='RV-0.9.0-'+data.pair+'-'+data.interval+'-'+iso(d[0].date_ms);
- el('dCsv').onclick=()=>exportRows(d.map(x=>({utc:iso(x.date_ms),...x})),file+'-dias.csv');
+ const file='RV-0.9.1-'+data.pair+'-'+data.interval+'-'+iso(d[0].date_ms);
+ el('dCsv').onclick=()=>exportRows(d.map((x,i)=>({utc:iso(x.date_ms),...x,...Object.fromEntries(Object.entries(days24[i]).map(([k,v])=>["swing_"+k,v]))})),file+'-dias.csv');
  el('pCsv').onclick=()=>exportRows(r.predictions.map(x=>({utc:new Date(x.time).toISOString(),...x})),file+'-previsoes.csv');
  el('dJson').onclick=()=>{const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));link.download=file+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)};
  for(const id of ['dCsv','pCsv','dJson'])el(id).disabled=false;

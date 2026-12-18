@@ -34,7 +34,7 @@ fn execute() -> Result<(), String> {
         },
         "daily" | "dynamic" | "backtest" | "research" => read_csv(args.next().ok_or("Provide the input CSV path")?)?,
         "help" | "--help" | "-h" => {
-            println!("RV-QuantTrade 0.9.0 | Research only\n\nCommands:\n  daily <file.csv> --days 30 --report daily.json\n  dynamic <file.csv> --report result.json\n  dashboard [--no-open]\n  demo\n  backtest <file.csv>\n  research-demo\n  research <file.csv>\n  fetch <symbol> <interval> <start_ms> <end_ms> <output.csv>\n\nResearch: --group 1|4|16\nOptions: --capital 100 --fraction 0.10 --fee 0.001 --slippage 0.0005\n         --min-order 5 --confidence 0.65 --max-drawdown 0.10 --report trades.csv");
+            println!("RV-QuantTrade 0.9.1 | Research only\n\nCommands:\n  daily <file.csv> --days 30 --report daily.json\n  dynamic <file.csv> --report result.json\n  dashboard [--no-open]\n  demo\n  backtest <file.csv>\n  research-demo\n  research <file.csv>\n  fetch <symbol> <interval> <start_ms> <end_ms> <output.csv>\n\nResearch: --group 1|4|16\nOptions: --capital 100 --fraction 0.10 --fee 0.001 --slippage 0.0005\n         --min-order 5 --confidence 0.65 --max-drawdown 0.10 --report trades.csv");
             return Ok(());
         },
         _ => return Err(format!("Unknown command: {command}")),

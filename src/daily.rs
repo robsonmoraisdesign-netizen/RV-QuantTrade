@@ -47,11 +47,69 @@ impl History {
 }
 
 // The state is known before the current opening auction. Ties count as nonnegative.
-fn bucket(prev:&[Candle])->usize {
+fn bucket(prev:&[Candle], threshold:f64)->usize {
     let open=prev[0].open;
     let high=prev.iter().map(|r|r.high).fold(0.0,f64::max);
     let low=prev.iter().map(|r|r.low).fold(open,f64::min);
-    usize::from(prev.last().unwrap().close>=open)+2*usize::from((high-low)/open>=0.01)
+    usize::from(prev.last().unwrap().close>=open)+2*usize::from((high-low)/open>=threshold)
+}
+
+// Independent open-to-close daily account. The first UTC day is context only.
+fn swing_account(r:&[Candle], width:usize, first:usize, cfg:Config, k:f64)->Result<String,String> {
+    let mut hist=History::default();
+    let mut equity=cfg.capital;
+    let mut peak=equity;
+    let mut drawdown=0.0_f64;
+    let mut halted=false;
+    let mut days=Vec::new();
+    for (d,day) in r.chunks_exact(width).enumerate().skip(1) {
+        let b=bucket(&r[(d-1)*width..d*width],0.04);
+        let start=equity;
+        let mut stake=0.0;
+        let mut params=String::new();
+        let mut action="";
+        if d>=first {
+            // With only one preceding day there are no labeled day pairs yet.
+            let expected;
+            if hist.pooled.n==0 {
+                expected=0.0;
+                params=format!(r#""bucket":"{}","n":0,"p_win":null,"expected":null"#,NAMES[b]);
+            } else {
+                (expected,params)=hist.estimate(b);
+            }
+            action=if halted {"suspenso"}
+                else if start*cfg.fraction<cfg.min_order {"ordem mínima"}
+                else if hist.groups[b].n<12 {"amostra insuficiente"}
+                else if expected<=0.0 {"expectativa insuficiente"}
+                else {stake=start*cfg.fraction; "entrada"};
+        }
+        let open=day[0].open;
+        let close=day[width-1].close;
+        let actual=k*close/open-1.0;
+        if !actual.is_finite() || actual<=-1.0 {return Err("Retorno diário inválido.".into());}
+        let hit=day.iter().position(|v|k*v.close/open-1.0>=TARGET).map(|i|(i+1)*(1440/width));
+        hist.pooled.add(actual,hit);
+        hist.groups[b].add(actual,hit);
+        if !hist.pooled.gains.is_finite(){return Err("Histórico diário fora de escala.".into());}
+        if d<first {continue;}
+        if stake>0.0 {
+            for v in day {
+                let mark=start+stake*(k*v.close/open-1.0);
+                if !mark.is_finite() || mark<=0.0 {return Err("Saldo diário inválido.".into());}
+                peak=peak.max(mark);
+                drawdown=drawdown.max(1.0-mark/peak);
+                halted |= drawdown>=cfg.max_drawdown;
+            }
+        }
+        equity=start+stake*actual;
+        let ret=equity/start-1.0;
+        let costs=stake*(close/open)*(1.0-k);
+        if !costs.is_finite() || !ret.is_finite(){return Err("Métricas diárias inválidas.".into());}
+        let oracle_ret=cfg.fraction*actual.max(0.0);
+        days.push(format!(r#"{{"date_ms":{},{},"action":"{action}","actual":{actual},"start":{start},"end":{equity},"ret":{ret},"trades":{},"wins":{},"costs":{costs},"hit":{},"oracle_ret":{oracle_ret}}}"#,
+            day[0].time,params,usize::from(stake>0.0),usize::from(stake*actual>0.0),ret>=0.1));
+    }
+    Ok(format!(r#"{{"equity":{equity},"drawdown":{drawdown},"halted":{halted},"days":[{}]}}"#,days.join(",")))
 }
 
 pub fn run(rows:&[Candle],cfg:Config,days:usize)->Result<String,String> {
@@ -103,7 +161,7 @@ pub fn run(rows:&[Candle],cfg:Config,days:usize)->Result<String,String> {
         for j in 0..24 {
             let pos=(24*d+j)*h;
             if pos==0 { continue; } // First hour supplies the initial state.
-            let b=bucket(&r[pos-h..pos]);
+            let b=bucket(&r[pos-h..pos],0.01);
             let hour=&r[pos..pos+h];
             let open=hour[0].open;
             let mut expected=0.0;
@@ -171,7 +229,8 @@ pub fn run(rows:&[Candle],cfg:Config,days:usize)->Result<String,String> {
     let n=predictions.len() as f64;
     let hold_equity=cfg.capital*(1.0+cfg.fraction*(k*r.last().unwrap().close/r[first*24*h].open-1.0));
     if !hold_equity.is_finite() {return Err("Referência fora de escala.".into());}
-    Ok(format!(r#"{{"version":"0.9.0","mode":"daily","step_ms":{step},"initial":{},"equity":{equity},"hold_equity":{hold_equity},"drawdown":{drawdown},"halted":{halted},"target":{TARGET},"mae_model":{},"mae_zero":{},"brier":{},"days":[{}],"predictions":[{}],"models":[{}]}}"#,
+    let swing=swing_account(r,24*h,first,cfg,k)?;
+    Ok(format!(r#"{{"version":"0.9.1","mode":"daily","step_ms":{step},"initial":{},"equity":{equity},"hold_equity":{hold_equity},"drawdown":{drawdown},"halted":{halted},"target":{TARGET},"mae_model":{},"mae_zero":{},"brier":{},"days":[{}],"predictions":[{}],"swing":{swing},"models":[{}]}}"#,
         cfg.capital,err/n,zero/n,brier/n,daily.join(","),predictions.join(","),models.join(",")))
 }
 
@@ -218,7 +277,30 @@ mod tests {
         assert!(run(&r,Config::default(),3).is_err());
         let out=run(&r,Config::default(),2).unwrap();
         assert_eq!(out.matches("\"action\":\"expectativa insuficiente\"").count(),48);
-        assert_eq!(out.matches("\"trades\":0").count(),2);
+        assert_eq!(out.split("\"swing\":").next().unwrap().matches("\"trades\":0").count(),2);
         assert!(out.contains("\"equity\":100,"));
+    }
+}
+
+#[cfg(test)]
+mod swing_tests {
+    use super::*;
+
+    #[test]
+    fn daily_signal_is_frozen_and_balance_tracks_executed_trades() {
+        let mut r=crate::data::synthetic(96*15);
+        for x in &mut r {x.open=100.0;x.low=100.0;x.close=102.0;x.high=102.0;}
+        let cfg=Config::default();
+        let k=(1.0-cfg.fee).powi(2)*(1.0-cfg.slippage)/(1.0+cfg.slippage);
+        let before=swing_account(&r,96,13,cfg,k).unwrap();
+        assert_eq!(before.matches("\"trades\":1").count(),2);
+        let balance=|s:&str|s.split("\"equity\":").nth(1).unwrap().split(',').next().unwrap().parse::<f64>().unwrap();
+        assert!((balance(&before)-cfg.capital*(1.0+cfg.fraction*(k*1.02-1.0)).powi(2)).abs()<1e-9);
+        for x in &mut r[13*96..14*96] {x.low=90.0;x.close=90.0;}
+        let after=swing_account(&r,96,13,cfg,k).unwrap();
+        let first_signal=|s:&str|s.split("\"days\":[").nth(1).unwrap().split(",\"actual\":").next().unwrap().to_owned();
+        assert_eq!(first_signal(&before),first_signal(&after));
+        assert!((balance(&after)-cfg.capital*(1.0+cfg.fraction*(k*0.9-1.0))).abs()<1e-9);
+        assert_eq!(after.matches("\"trades\":1").count(),1);
     }
 }
