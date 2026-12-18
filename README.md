@@ -1,4 +1,12 @@
-# RV-QuantTrade 0.9.1
+# RV-QuantTrade 0.9.2
+
+## Oportunidades perdidas
+
+Na aba Treino diário, abra o treino salvo da versão 0.9.1 ou execute outro. O painel reconstrói duas contas de aprendizado (1 h e 4 h). O JSON exportado pelo painel inclui replay e o botão Baixar análise detalha cada decisão. O servidor local salva os dados de origem. A CLI em Rust e os relatórios dinâmicos não executam essa camada JavaScript.
+
+Para cada horizonte, use as últimas quatro horas encerradas para determinar a direção e classifique a última hora em impulso, neutro ou recuo pelo custo de equilíbrio da operação. Inclua todos os retornos hipotéticos já vencidos, inclusive os de entradas recusadas. Guarde até 336 exemplos horários do período de teste por horizonte. Cada previsão soma os retornos líquidos do contexto e seis vezes a média geral, dividindo por n + 6. Exija 12 exemplos do contexto e expectativa positiva. Os exemplos de quatro horas se sobrepõem e não são amostras independentes. Só uma posição por conta pode ser financiada simultaneamente. Os custos incidem nos dois lados. A suspensão considera o patrimônio no fechamento horário e não antecipa a saída. A liquidação obrigatória ao fim da amostra pode mudar na extensão do teste. A memória é reconstruída em ordem cronológica desde o início do teste e não atravessa janelas distintas.
+
+O indicador de reversão usa o primeiro fechamento que atinge 0,1% líquido antes do fim da hora. É apenas diagnóstico. Os saldos não presumem venda nesse ponto. Rode node tools/replay.cjs para testar e acrescente caminhos de JSONs diários do painel para recalcular. A validação histórica em CI testa duas janelas com custos padrão e elevados. Não há promoção automática de estratégias.
 
 ## Treino diário • simulação Spot
 

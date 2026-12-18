@@ -68,6 +68,7 @@ try:
             page.click("#dLast")
             page.wait_for_selector("#dBody tr")
             assert page.locator("#pBody tr").count()==24
+            assert page.locator("#opBody tr").count()==2 and page.locator("#opDetail tr").count()==24
             assert page.inner_text("#dHits")=="0 / 1"
             assert "Conta independente" in page.inner_text("#swingSummary")
             page.select_option("#ds","csv")
@@ -103,7 +104,7 @@ try:
             assert "7,00 dias" in page.inner_text("#period")
             with page.expect_download() as saved:
                 page.click("#export")
-            assert saved.value.suggested_filename.startswith("RV-0.9.1-BTC-ETH-")
+            assert saved.value.suggested_filename.startswith("RV-0.9.2-BTC-ETH-")
             paired=json.loads(saved.value.path().read_text())["reports"]
             assert len(paired)==2 and all(len(r["results"])==18 for r in paired)
             assert paired[0]["results"][2]["excess_pp"]==0

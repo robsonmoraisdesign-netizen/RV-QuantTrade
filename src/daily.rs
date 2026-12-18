@@ -230,7 +230,7 @@ pub fn run(rows:&[Candle],cfg:Config,days:usize)->Result<String,String> {
     let hold_equity=cfg.capital*(1.0+cfg.fraction*(k*r.last().unwrap().close/r[first*24*h].open-1.0));
     if !hold_equity.is_finite() {return Err("Referência fora de escala.".into());}
     let swing=swing_account(r,24*h,first,cfg,k)?;
-    Ok(format!(r#"{{"version":"0.9.1","mode":"daily","step_ms":{step},"initial":{},"equity":{equity},"hold_equity":{hold_equity},"drawdown":{drawdown},"halted":{halted},"target":{TARGET},"mae_model":{},"mae_zero":{},"brier":{},"days":[{}],"predictions":[{}],"swing":{swing},"models":[{}]}}"#,
+    Ok(format!(r#"{{"version":"0.9.2","mode":"daily","step_ms":{step},"initial":{},"equity":{equity},"hold_equity":{hold_equity},"drawdown":{drawdown},"halted":{halted},"target":{TARGET},"mae_model":{},"mae_zero":{},"brier":{},"days":[{}],"predictions":[{}],"swing":{swing},"models":[{}]}}"#,
         cfg.capital,err/n,zero/n,brier/n,daily.join(","),predictions.join(","),models.join(",")))
 }
 

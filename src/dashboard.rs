@@ -27,9 +27,10 @@ fn daily_api(path:&str,q:&str,body:&[u8],cfg:Config)->Result<String,String>{
     let interval=param(q,"interval").ok_or("Intervalo ausente")?;
     if !matches!(pair,"BTCUSDT"|"ETHUSDT"|"SOLUSDT"|"BNBUSDT"|"XRPUSDT"|"DOGEUSDT") ||
        !matches!(interval,"1m"|"5m"|"15m"){return Err("Par ou intervalo inválido".into());}
-    let root=crate::history::root()?.join("reports").join("0.9.1").join(pair).join(interval);
+    let root=crate::history::root()?.join("reports").join("0.9.2").join(pair).join(interval);
     if path=="/api/last"{
-        let latest=fs::read_dir(&root).ok().into_iter().flatten().flatten()
+        let previous=crate::history::root()?.join("reports").join("0.9.1").join(pair).join(interval);
+        let latest=[&root,&previous].into_iter().filter_map(|dir|fs::read_dir(dir).ok()).flatten().flatten()
             .map(|e|e.path()).filter(|p|p.extension().is_some_and(|e|e=="json"))
             .max_by_key(|p|p.metadata().and_then(|m|m.modified()).ok())
             .ok_or("Nenhum treino salvo para este par e intervalo.")?;
@@ -91,6 +92,7 @@ fn handle(stream:&mut TcpStream,port:u16)->Result<(),String>{
     let mut body=vec![0;length];buf.read_exact(&mut body).map_err(|e|e.to_string())?;
     let stream=buf.into_inner();
     if method=="GET"&&path=="/"{respond(stream,"200 OK","text/html",HTML).map_err(|e|e.to_string())?;return Ok(());}
+    if method=="GET"&&path=="/replay.js"{respond(stream,"200 OK","text/javascript",include_str!("replay.js")).map_err(|e|e.to_string())?;return Ok(());}
     if method!="POST"{respond(stream,"404 Not Found","text/plain","Not found").map_err(|e|e.to_string())?;return Ok(());}
     let result=(||->Result<String,String>{
         let cfg=config(q)?;
@@ -111,7 +113,7 @@ pub fn serve(open:bool)->Result<(),String>{
     let listener=TcpListener::bind(("127.0.0.1",0)).map_err(|e|e.to_string())?;
     let port=listener.local_addr().map_err(|e|e.to_string())?.port();
     let url=format!("http://127.0.0.1:{port}/");
-    println!("RV-QuantTrade 0.9.1 - dashboard local\n{url}\nPress Ctrl+C to stop. No real trades.");
+    println!("RV-QuantTrade 0.9.2 - dashboard local\n{url}\nPress Ctrl+C to stop. No real trades.");
     if open {
         let mut cmd=if cfg!(windows){let mut c=Command::new("cmd");c.args(["/C","start","",&url]);c}else if cfg!(target_os="macos"){let mut c=Command::new("open");c.arg(&url);c}else{let mut c=Command::new("xdg-open");c.arg(&url);c};
         if let Err(e)=cmd.spawn(){eprintln!("Open the URL manually: {e}");}

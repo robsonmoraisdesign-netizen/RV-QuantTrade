@@ -9,7 +9,7 @@
 </style>
 </head>
 <body>
-<header><div><strong>RV QuantTrade</strong><small>0.9.1</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
+<header><div><strong>RV QuantTrade</strong><small>0.9.2</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
 <nav style="display:flex;gap:10px;margin:16px auto 0;max-width:1500px;padding:0 24px"><button id="tabDaily" class="primary">Treino diário</button><button id="tabLegacy">Comparar 18 estratégias</button></nav>
 <main id="lab">
 <aside><div class="box">
@@ -40,6 +40,12 @@
 <div class="box metric"><span>Dias com ganho ≥ 10%</span><strong id="dHits">—</strong></div>
 <div class="box metric"><span>Queda máxima</span><strong id="dRisk">—</strong></div></div>
 <div class="notice" id="dTarget">Meta de teste · 100 → 110 USDT em um dia. O simulador não aumenta a exposição para atingir a meta.</div>
+<div class="box"><div class="top"><h2>Oportunidades perdidas · aprendizado experimental</h2><button id="opCsv" disabled>Baixar análise</button></div>
+<p id="opStats">Cada recusa é avaliada após o fechamento. O modelo aprende também com perdas evitadas.</p>
+<div class="tablewrap"><table><thead><tr><th>Saída</th><th>Saldo USDT</th><th>Operações</th><th>Ganhos</th><th>Recuperadas*</th><th>Custos</th><th>Queda máxima</th></tr></thead><tbody id="opBody"></tbody></table></div>
+<p id="opNote"></p><p>* Entradas recusadas pelo original que davam lucro em 1 h e também deram lucro na operação experimental. Contas separadas. A memória usa até 14 dias de exemplos concluídos no teste e começa vazia. A última posição fecha no fim da amostra. Queda medida por hora.</p>
+<label for="opDate">Inspecionar decisões por dia UTC</label><select id="opDate"></select>
+<div class="tablewrap" style="max-height:280px"><table><thead><tr><th>UTC</th><th>Original · 1 h</th><th>Contexto anterior</th><th>Exemplos 4 h</th><th>Estimativa 4 h</th><th>Decisão 4 h</th><th>Lucro realizado</th></tr></thead><tbody id="opDetail"></tbody></table></div></div>
 <div class="box"><h2>Modelo horário · saldo no fechamento diário</h2><p id="dSummary">O saldo passa de um dia para o seguinte. Dias sem operações entram na avaliação.</p><div id="dGraph"></div><p id="dStats"></p></div>
 <div class="box"><h2>Alternativa · decisão a cada 24 h</h2><p id="swingSummary">Conta independente com o mesmo capital e risco. Entra na abertura UTC e sai no fechamento quando a previsão autoriza a compra.</p></div>
 <div class="box"><div class="top"><h2>Resultados por dia</h2><button id="dCsv" disabled>Baixar CSV</button></div>
@@ -70,7 +76,7 @@
 <div id="demo-fields" class="hidden"><p>1.500 velas fictícias para testar o programa, não para medir rentabilidade real.</p></div>
 </div>
 <div class="box"><h2>Parâmetros de simulação</h2>
-<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.9.1</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 1, 5 ou 15 min. Principal até 4 h. Duas alternativas testam 24 h.</p></div>
+<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.9.2</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 1, 5 ou 15 min. Principal até 4 h. Duas alternativas testam 24 h.</p></div>
 <div class="field" id="duration"><label for="days">Teste no histórico selecionado</label><select id="days"><option value="">Segunda metade</option><option value="1">Último dia</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select><p>Reserve 580 velas anteriores em 1 min ou 300 nos demais intervalos.</p></div><div id="classic" class="field hidden"><label for="group">Velas por operação</label><select id="group"><option value="1">1 · intervalo original</option><option value="4">4 · 15 min vira 1 h</option><option value="16">16 · 15 min vira 4 h</option></select><p>O treino precisa de pelo menos 600 velas após agrupar.</p></div>
 <div class="field"><label for="capital">Capital (moeda de cotação)</label><input type="number" id="capital" value="100" min=".01" step=".01"></div>
 <div class="formrow"><div><label for="fraction">Exposição (%)</label><input type="number" id="fraction" value="10" min=".01" max="100" step=".01"></div><div><label for="min_order">Ordem mínima</label><input type="number" id="min_order" value="5" min=".01" step=".01"></div></div>
@@ -119,6 +125,7 @@
 <div class="notice">Pesquisa experimental. Custos e preenchimentos são aproximados; resultados históricos ou fictícios não garantem resultados futuros. Não há acesso à conta, chaves de API ou ordens reais.</div>
 </div>
 </main>
+<script src="/replay.js"></script>
 <script>
 'use strict';
 const el=id=>document.getElementById(id);
@@ -425,7 +432,27 @@ function showHours(){
  }
 }
 el('dPick').onchange=showHours;
+function renderReplay(data){
+ const models=[1,4].map(h=>replayOpportunities(data.report,data.config,h));
+ data.replay=models;
+ const [a,b]=models;
+ el('opStats').textContent=a.missed+' horas lucrativas recusadas · '+a.avoided+' perdas evitadas · '+a.early+' recusas atingiram +0,1% líquido antes do fim da hora, das quais '+a.reversed+' fecharam em perda.';
+ el('opBody').replaceChildren();
+ for(const m of models)line('opBody',[m.horizon+' h',fmt(m.equity,4),m.trades,m.wins,m.captured,fmt(m.costs,4),pct(m.drawdown)]);
+ el('opNote').textContent='Referência horária '+fmt(data.report.equity,4)+' USDT. '+(Math.max(a.equity,b.equity)<=data.report.equity?'Nenhuma alternativa superou a referência.':'Resultado histórico superior em pelo menos uma alternativa. Confirme em novas datas.')+' Nenhuma troca automática.';
+ const pick=el('opDate');pick.replaceChildren();
+ for(let i=b.days.length-1;i>=0;i--)pick.add(new Option(b.days[i].utc,i));
+ pick.onchange=()=>{
+  const offset=Number(pick.value)*24;
+  el('opDetail').replaceChildren();
+  for(const r of b.rows.slice(offset,offset+24))line('opDetail',[r.utc.slice(11,16),r.missed?'Ganho perdido':r.original==='entrada'?'Entrada':r.net1h<0?'Perda evitada':'Neutra',r.context||'—',r.n,r.estimate==null?'—':pct(r.estimate),r.reason,r.exit?fmt(r.pnl,5):'—']);
+ };
+ pick.onchange();
+ el('opCsv').disabled=false;
+ el('opCsv').onclick=()=>exportRows(models.flatMap(m=>m.rows.map(r=>({horizon:m.horizon,...r}))),'RV-'+data.pair+'-oportunidades.csv');
+}
 function dailyView(data){
+ renderReplay(data);
  lastDaily=data;
  const r=data.report,d=r.days,n=d.length;
  const sum=key=>d.reduce((s,x)=>s+x[key],0), hits=d.filter(x=>x.hit).length;
@@ -450,7 +477,7 @@ function dailyView(data){
  showHours();
  const reasons=new Map();for(const p of r.predictions)reasons.set(p.action,(reasons.get(p.action)||0)+1);
  el('dModel').textContent='Erro absoluto médio · modelo '+pct(r.mae_model)+' / previsão zero '+pct(r.mae_zero)+' · Brier '+fmt(r.brier,4)+' · '+Array.from(reasons,([s,k])=>s+' '+k).join(' · ');
- const file='RV-0.9.1-'+data.pair+'-'+data.interval+'-'+iso(d[0].date_ms);
+ const file='RV-0.9.2-'+data.pair+'-'+data.interval+'-'+iso(d[0].date_ms);
  el('dCsv').onclick=()=>exportRows(d.map((x,i)=>({utc:iso(x.date_ms),...x,...Object.fromEntries(Object.entries(days24[i]).map(([k,v])=>["swing_"+k,v]))})),file+'-dias.csv');
  el('pCsv').onclick=()=>exportRows(r.predictions.map(x=>({utc:new Date(x.time).toISOString(),...x})),file+'-previsoes.csv');
  el('dJson').onclick=()=>{const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));link.download=file+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)};

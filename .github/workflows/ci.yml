@@ -58,6 +58,8 @@ jobs:
           python tools/smoke_dashboard.py target/release/rv-quanttrade --browser
       - name: Daily evaluation and reconciliation
         run: python tools/validate_daily.py
+      - name: Check causal opportunity replay
+        run: node tools/replay.cjs reports/*-daily-*.json > reports/replay.txt && cat reports/replay.txt
       - name: Compare historical windows
         run: python tools/compare_windows.py
       - uses: actions/upload-artifact@v4
