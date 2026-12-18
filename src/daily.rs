@@ -229,8 +229,9 @@ pub fn run(rows:&[Candle],cfg:Config,days:usize)->Result<String,String> {
     let n=predictions.len() as f64;
     let hold_equity=cfg.capital*(1.0+cfg.fraction*(k*r.last().unwrap().close/r[first*24*h].open-1.0));
     if !hold_equity.is_finite() {return Err("Referência fora de escala.".into());}
+    let season=crate::season::analyze(r,first*24*h,cfg)?;
     let swing=swing_account(r,24*h,first,cfg,k)?;
-    Ok(format!(r#"{{"version":"0.9.2","mode":"daily","step_ms":{step},"initial":{},"equity":{equity},"hold_equity":{hold_equity},"drawdown":{drawdown},"halted":{halted},"target":{TARGET},"mae_model":{},"mae_zero":{},"brier":{},"days":[{}],"predictions":[{}],"swing":{swing},"models":[{}]}}"#,
+    Ok(format!(r#"{{"version":"0.9.3","mode":"daily","step_ms":{step},"initial":{},"equity":{equity},"hold_equity":{hold_equity},"drawdown":{drawdown},"halted":{halted},"target":{TARGET},"mae_model":{},"mae_zero":{},"brier":{},"days":[{}],"predictions":[{}],"swing":{swing},"season":{season},"models":[{}]}}"#,
         cfg.capital,err/n,zero/n,brier/n,daily.join(","),predictions.join(","),models.join(",")))
 }
 
@@ -261,7 +262,7 @@ mod tests {
         let shifted=run(&r,Config::default(),2).unwrap();
         let model_tail=|s:&str|s.split("\"models\":[").nth(1).unwrap().to_owned();
         assert!(model_tail(&long).ends_with(&model_tail(&shifted)));
-        let forecasts=|s:&str|s.split("{\"time\":").skip(1)
+        let forecasts=|s:&str|s.split("\"swing\":").next().unwrap().split("{\"time\":").skip(1)
             .map(|entry|entry.split(",\"action\":").next().unwrap().to_owned())
             .collect::<Vec<_>>();
         let old=forecasts(&long);

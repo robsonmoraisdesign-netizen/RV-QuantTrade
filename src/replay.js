@@ -61,3 +61,34 @@ function replayOpportunities(report,cfg,horizon=4){
  return {version:1,horizon,early,reversed,missed,avoided,trades,wins,captured,costs,equity:balance,drawdown:dd,halted,days,rows};
 }
 if(typeof module!=='undefined')module.exports=replayOpportunities;
+
+// Rank at entry time only. Realized returns and holding lengths never break ties.
+function selectPortfolio(rows){
+ if(rows.length<2||rows.some(r=>!r.season))return null;
+ const first=rows[0],c=first.settings;
+ const symbols=new Set(),events=[];
+ for(const row of rows){
+  const symbol=row.config.symbol;
+  if(!symbol||symbols.has(symbol)||row.initial!==first.initial||
+    row.first_test!==first.first_test||row.last_test!==first.last_test||
+    row.step_ms!==first.step_ms||['fee','slippage','fraction','min_order','max_drawdown'].some(k=>row.settings[k]!==c[k]))return null;
+  symbols.add(symbol);
+  for(const s of row.season.signals)if(s.expected>0)events.push({s,symbol});
+ }
+ events.sort((a,b)=>a.s.time-b.s.time||b.s.expected-a.s.expected||a.symbol.localeCompare(b.symbol));
+ let equity=first.initial,peak=equity,drawdown=0,costs=0,wins=0,free=0;
+ const ledger=[],k=(1-c.fee)**2*(1-c.slippage)/(1+c.slippage);
+ function mark(value){peak=Math.max(peak,value);drawdown=Math.max(drawdown,1-value/peak);}
+ for(const {s,symbol} of events){
+  if(s.time<free)continue;
+  const stake=equity*c.fraction;
+  if(drawdown>=c.max_drawdown||stake<c.min_order)break;
+  for(const price of s.marks||[s.low])mark(equity+stake*(k*price/s.open-1));
+  const pnl=stake*s.net,expense=stake*(1-k)*s.close/s.open;
+  costs+=expense;equity+=pnl;mark(equity);wins+=Number(pnl>0);
+  free=s.exit_time;
+  ledger.push({symbol,time:s.time,exit_time:free,expected:s.expected,stake,pnl,costs:expense,equity});
+ }
+ return {equity,trades:ledger.length,wins,drawdown,costs,ledger,halted:drawdown>=c.max_drawdown};
+}
+if(typeof module!=='undefined')module.exports.selectPortfolio=selectPortfolio;

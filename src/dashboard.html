@@ -6,10 +6,15 @@
 <style>
 :root{color-scheme:dark;--bg:#11151d;--panel:#191f29;--border:#303949;--text:#edf1f7;--muted:#9caabd;--accent:#64d8be;--blue:#76a7ff;--red:#ff9494}*{box-sizing:border-box}body{margin:0;color:var(--text);background:var(--bg);font-family:Inter,Segoe UI,Arial,sans-serif;font-size:14px}button,input,select{font:inherit}header{height:68px;padding:0 28px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);background:#151a23}header strong{font-size:21px;letter-spacing:-.7px}header small{color:var(--muted);margin-left:10px}.status{display:flex;gap:8px;align-items:center;color:var(--accent);font-size:12px}.dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}main{max-width:1500px;margin:auto;display:grid;grid-template-columns:305px minmax(0,1fr);gap:20px;padding:24px}.box{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px}aside{align-self:start;display:grid;gap:14px}h1{font-size:26px;margin:0 0 4px;letter-spacing:-.8px}h2{font-size:16px;margin:0 0 16px}p{line-height:1.5;color:var(--muted);margin:8px 0}label{display:block;color:#c2cbd8;font-size:12px;margin-bottom:6px}input,select{width:100%;border:1px solid var(--border);border-radius:7px;background:#121720;color:var(--text);height:38px;padding:8px 10px;min-width:0}input[type=file]{height:auto;font-size:11px;padding:8px}.formrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.field{margin-bottom:12px}button{background:#24313d;color:var(--text);border:1px solid #445365;border-radius:7px;padding:10px 13px;font-weight:600;cursor:pointer}button:hover{background:#344758}button.primary{background:var(--accent);border-color:var(--accent);color:#10211f}button:disabled{opacity:.45;cursor:not-allowed}button.full{width:100%;margin-top:7px}.switch{display:flex;gap:6px;margin-bottom:15px}.switch button{flex:1;padding:9px 6px;font-size:12px}.switch button.active{background:#243c3b;border-color:var(--accent);color:var(--accent)}.main{display:grid;gap:16px;align-content:start;min-width:0}.top{display:flex;align-items:center;justify-content:space-between;gap:12px}.metricgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.metric{min-height:100px}.metric span{font-size:12px;color:var(--muted);display:block}.metric strong{display:block;font-size:24px;margin-top:14px;font-weight:650;letter-spacing:-.8px;white-space:nowrap}.good{color:var(--accent)}.bad{color:var(--red)}.muted{color:var(--muted)}.chartbox{min-height:280px}canvas{width:100%;height:220px;display:block}.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted);margin-top:10px}.legend i{width:11px;height:3px;display:inline-block;margin-right:5px;vertical-align:middle}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:11px 8px;border-bottom:1px solid #2a3443;font-size:12px}th{color:var(--muted);font-weight:500}th:first-child,td:first-child{text-align:left}tr.selected{background:#20302e}td:first-child{font-weight:600}.folds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.fold{padding:13px;border:1px solid var(--border);border-radius:8px;background:#151a23}.fold b{display:block;margin:7px 0;color:var(--accent)}.fold small{display:block;color:var(--muted);line-height:1.6}.notice{border-left:3px solid #d8ac65;background:#25251f;padding:12px 14px;border-radius:5px;color:#d9c7a6;font-size:12px;line-height:1.5}.empty{color:var(--muted);text-align:center;padding:35px 10px}.hidden{display:none!important}#message{overflow-wrap:anywhere;line-height:1.45;font-size:12px}.error{color:var(--red)}.working{color:var(--accent)}@media(max-width:1050px){main{grid-template-columns:265px minmax(0,1fr);padding:16px}.metricgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.folds{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:740px){main{grid-template-columns:1fr}header{padding:0 16px}aside{grid-template-columns:1fr 1fr}.top{flex-wrap:wrap}h1{font-size:22px}}@media(max-width:500px){aside{grid-template-columns:1fr}.box{padding:14px}.metric strong{font-size:20px}}
 #lab aside label{margin-top:12px} #lab details{margin:14px 0} summary{cursor:pointer;color:var(--accent)} #lab th{position:sticky;top:0;background:var(--panel)} #lab .metric strong{font-size:clamp(16px,1.6vw,24px)} #lab aside{grid-template-columns:1fr} #dStatus{overflow-wrap:anywhere} #dPick{max-width:240px}
+.season,.main>.box{min-width:0}.season .top{margin-bottom:12px;flex-wrap:wrap}.season select{max-width:265px}.season h2{margin:8px 0}.season small,.seasonGrid{color:var(--muted)}
+.seasonGrid{display:grid;gap:3px;grid-template-columns:34px repeat(24,1fr);min-width:585px;text-align:center;font-size:11px;font-variant-numeric:tabular-nums}
+.seasonGrid span{align-self:center}.seasonGrid button{border:0;background:#303949;height:25px;padding:0;border-radius:4px}
+.seasonGrid button:hover,.seasonGrid button:focus-visible{outline:2px solid white;outline-offset:-2px}
+.seasonInfo,#portfolioStats{background:#111720;border-radius:6px;padding:10px;color:var(--text);font-size:13px;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
-<header><div><strong>RV QuantTrade</strong><small>0.9.2</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
+<header><div><strong>RV QuantTrade</strong><small>0.9.3</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
 <nav style="display:flex;gap:10px;margin:16px auto 0;max-width:1500px;padding:0 24px"><button id="tabDaily" class="primary">Treino diário</button><button id="tabLegacy">Comparar 18 estratégias</button></nav>
 <main id="lab">
 <aside><div class="box">
@@ -39,6 +44,7 @@
 <div class="box metric"><span>Retorno acumulado</span><strong id="dNet">—</strong></div>
 <div class="box metric"><span>Dias com ganho ≥ 10%</span><strong id="dHits">—</strong></div>
 <div class="box metric"><span>Queda máxima</span><strong id="dRisk">—</strong></div></div>
+<div id="dailySeason" class="box season hidden"></div>
 <div class="notice" id="dTarget">Meta de teste · 100 → 110 USDT em um dia. O simulador não aumenta a exposição para atingir a meta.</div>
 <div class="box"><div class="top"><h2>Oportunidades perdidas · aprendizado experimental</h2><button id="opCsv" disabled>Baixar análise</button></div>
 <p id="opStats">Cada recusa é avaliada após o fechamento. O modelo aprende também com perdas evitadas.</p>
@@ -67,7 +73,11 @@
 <label for="autoDays">Dias completos de teste</label>
 <select id="autoDays"><option>1</option><option>7</option><option selected>30</option><option>90</option></select>
 <p>Binance Spot · 15 min · 60 dias adicionais de treino. Usa capital, custos e limites abaixo. Requer internet e curl.</p>
-<button class="primary full" id="both">Simular BTC + ETH</button></div>
+<button class="primary full" id="both">Simular BTC + ETH</button>
+<label for="sixDays" style="margin-top:18px">Teste da carteira · dias completos</label>
+<select id="sixDays"><option>15</option><option selected>30</option><option>45</option><option>60</option></select>
+<button class="full" id="six">Simular 6 pares · 15 min</button>
+<p>BTC, ETH, SOL, BNB, XRP e DOGE contra USDT. Mais 60 dias de treino.</p></div>
 <div class="box"><h2>Dados de mercado</h2>
 <div class="switch" id="sources"><button data-source="binance" class="active">Binance</button><button data-source="csv">CSV</button><button data-source="demo">Demo</button></div>
 <div id="binance-fields"><div class="formrow"><div><label for="symbol">Par Spot</label><select id="symbol"><option>BTCUSDT</option><option>ETHUSDT</option><option>SOLUSDT</option><option>BNBUSDT</option><option>XRPUSDT</option><option>DOGEUSDT</option></select></div><div><label for="interval">Intervalo</label><select id="interval"><option>1m</option><option>5m</option><option selected>15m</option><option>30m</option><option>1h</option><option>4h</option><option>1d</option></select></div></div>
@@ -76,7 +86,7 @@
 <div id="demo-fields" class="hidden"><p>1.500 velas fictícias para testar o programa, não para medir rentabilidade real.</p></div>
 </div>
 <div class="box"><h2>Parâmetros de simulação</h2>
-<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.9.2</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 1, 5 ou 15 min. Principal até 4 h. Duas alternativas testam 24 h.</p></div>
+<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.9.3</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 1, 5 ou 15 min. Principal até 4 h. Duas alternativas testam 24 h.</p></div>
 <div class="field" id="duration"><label for="days">Teste no histórico selecionado</label><select id="days"><option value="">Segunda metade</option><option value="1">Último dia</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select><p>Reserve 580 velas anteriores em 1 min ou 300 nos demais intervalos.</p></div><div id="classic" class="field hidden"><label for="group">Velas por operação</label><select id="group"><option value="1">1 · intervalo original</option><option value="4">4 · 15 min vira 1 h</option><option value="16">16 · 15 min vira 4 h</option></select><p>O treino precisa de pelo menos 600 velas após agrupar.</p></div>
 <div class="field"><label for="capital">Capital (moeda de cotação)</label><input type="number" id="capital" value="100" min=".01" step=".01"></div>
 <div class="formrow"><div><label for="fraction">Exposição (%)</label><input type="number" id="fraction" value="10" min=".01" max="100" step=".01"></div><div><label for="min_order">Ordem mínima</label><input type="number" id="min_order" value="5" min=".01" step=".01"></div></div>
@@ -93,7 +103,11 @@
 <div class="box metric"><span>Operações executadas</span><strong id="trades">—</strong></div>
 <div class="box metric"><span>Drawdown máximo</span><strong id="dd">—</strong></div>
 </div>
+<div id="portfolio" class="box hidden"><div class="top"><h2>Carteira simulada · capital compartilhado</h2><button id="portfolioCsv">Baixar carteira CSV</button></div>
+<p id="portfolioStats"></p><p>Uma posição por vez entre os pares disponíveis. Os saldos das contas individuais são independentes desta carteira.</p>
+<div class="tablewrap" style="max-height:275px"><table><thead><tr><th>Par</th><th>Entrada UTC</th><th>Saída UTC</th><th>Previsto</th><th>Resultado</th><th>Saldo</th></tr></thead><tbody id="portfolioLedger"></tbody></table></div></div>
 <div id="batch" class="box hidden"><h2>Comparação automática · contas separadas</h2><div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Operações BTC</th><th>Retorno BTC</th><th>Operações ETH</th><th>Retorno ETH</th></tr></thead><tbody id="pairs"></tbody></table></div><label for="pair">Ver detalhes e indicadores do par</label><select id="pair"></select></div>
+<div id="dynamicSeason" class="box season hidden"></div>
 <div id="fastCard" class="box hidden"><h2>Operações de até 15 minutos</h2><p id="breakEven"></p>
 <div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Trades</th><th>Vitórias</th><th>Líquido</th><th>Custos</th><th>Minutos por trade</th><th>Queda máxima</th></tr></thead><tbody id="quickRows"></tbody></table></div>
 <details open><summary>Decisões do seletor com confirmação</summary><p id="skips"></p><button id="saveSelector">Exportar decisões por bloco</button></details>
@@ -216,6 +230,85 @@ function periodView(r){
  el('period').textContent='Treino inicial · '+fmt(p.training_days,2)+' dias   |   Teste · '+fmt(p.test_days,2)+' dias   |   '+p.test_utc.slice(0,16).replace('T',' ')+' até '+p.end_exclusive_utc.slice(0,16).replace('T',' ')+' UTC (fim exclusivo)';
  el('assessment').textContent='Controle de 4 h · '+s.trades+' operações, '+fmt(s.bars_held*r.step_ms/60000,0)+' min em posição. '+(s.trades<2?'Amostra insuficiente para avaliar recorrência. ':'')+'Sem os dois filtros adicionais, a Dinâmica 0.4 fez '+alt.trades+' operações e retornou '+pct(alt.return)+'. As alternativas usam contas independentes. Previsão 24 h e 24 h filtrada usam saída em um dia, salvo suspensão ou fim da amostra. Exigem 100 exemplos de treino completos por bloco. Frequência semanal é uma média.';
 }
+function seasonView(id,season,initial,demo=false){
+ const panel=el(id);
+ panel.classList.toggle('hidden',!season);
+ panel.replaceChildren();
+ if(!season)return;
+ const labels=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+ const bins=new Map(season.profile.map(x=>[24*x.day+x.hour,x]));
+ panel.innerHTML=`<div class="top"><div><h2>Dia e hora · Fortaleza</h2><p>Perfil do treino · UTC−3 · blocos de 1 hora</p></div>
+ <button id="${id}Csv">Baixar perfil CSV</button></div>
+ <div class="top"><select aria-label="Indicador do mapa semanal" id="${id}Metric"><option value="net">Retorno líquido médio em 4 h</option><option value="volatility">Amplitude média</option><option value="volume">Volume médio do ativo</option><option value="n">Observações</option></select><small id="${id}Scale"></small></div>
+ <div class="tablewrap"><div class="seasonGrid" id="${id}Map"></div></div>
+ <p id="${id}Info" class="seasonInfo"></p>
+ <p>Cada célula usa apenas o treino. Toque ou passe o mouse para conferir a amostra. Janelas de 4 horas podem se sobrepor. Poucas observações tornam a média instável.</p>
+ <h2>Comparação no teste</h2><div class="tablewrap"><table><thead><tr><th>Decisão</th><th>Saldo</th><th>Retorno</th><th>Operações</th><th>Vitórias</th><th>Custos</th><th>Queda máx.</th></tr></thead><tbody></tbody></table></div>
+ <p>O modelo base usa volume, amplitude e movimento. O segundo inclui dia e hora. O terceiro também ajusta a saída. Cada linha usa uma conta simulada independente.</p>`;
+ if(demo){
+  const warning=document.createElement('p');warning.className='notice';
+  warning.textContent='Demo com preços fictícios. O calendário é ilustrativo e não representa hábitos reais de negociação.';
+  panel.prepend(warning);
+ }
+ for(const [name,account] of [['Base',season.base],['Base + calendário',season.calendar],['Calendário + saída dinâmica',season.adaptive]]){
+  if(!account)continue;
+  const tr=panel.querySelector('tbody').insertRow();
+  for(const v of [name,fmt(account.equity,4),pct(account.equity/initial-1),account.trades,account.wins,fmt(account.costs,4),pct(account.drawdown)])tr.insertCell().textContent=v;
+ }
+ const select=el(id+'Metric'),map=el(id+'Map'),info=el(id+'Info');
+ const value=(k,v)=>!Number.isFinite(v)?'—':k==='volume'?fmt(v,3):k==='n'?fmt(v,0):fmt(v*100,3)+'%';
+ function drawMap(){
+  const k=select.value,net=k==='net';
+  const max=Math.max(0,...season.profile.filter(x=>x.n&&Number.isFinite(x[k])).map(x=>Math.abs(x[k])));
+  el(id+'Scale').textContent=(net?'Vermelho − / verde + · ±':'Azul · 0 a ')+value(k,max)+' · cinza sem dados';
+  map.replaceChildren();
+  const label=t=>{const tag=document.createElement('span');tag.textContent=t;map.append(tag)};
+  label('Dia');for(let h=0;h<24;h++)label(String(h).padStart(2,'0'));
+  info.textContent='Selecione uma célula para ver as médias e a quantidade de observações.';
+  let best=null;
+  labels.forEach((name,d)=>{
+   label(name);
+   for(let h=0;h<24;h++){
+    const x=bins.get(24*d+h),b=document.createElement('button');
+    const valid=x?.n>0&&Number.isFinite(x[k]);
+    const detail=name+' · '+String(h).padStart(2,'0')+'h'+(valid?' · '+x.n+' obs. · volume '+value('volume',x.volume)+' · amplitude '+value('volatility',x.volatility)+' · líquido 4 h '+value('net',x.net):' · sem dados');
+    b.title=detail;b.setAttribute('aria-label',detail);
+    if(valid){
+     const color=net?(x[k]<0?'246,110,121':'67,217,178'):'103,163,255';
+     b.style.background='rgba('+color+','+(.14+.84*Math.abs(x[k])/(max||1))+')';
+     if(!best||x.n>best.n)best={n:x.n,detail};
+    }
+    b.onmouseenter=b.onfocus=b.onclick=()=>info.textContent=detail;
+    map.append(b);
+   }
+  });
+  if(best)info.textContent=best.detail;
+ }
+ select.onchange=drawMap;drawMap();
+ el(id+'Csv').disabled=!bins.size;
+ el(id+'Csv').onclick=()=>exportRows(season.profile.map(x=>({dia:labels[x.day],fuso:'UTC-03',...x})),'RV-perfil-semanal.csv');
+}
+
+let portfolio=null;
+function portfolioView(rows){
+ portfolio=rows.length>1&&typeof window.selectPortfolio==='function'?window.selectPortfolio(rows):null;
+ el('portfolio').classList.toggle('hidden',!portfolio);
+ if(!portfolio)return;
+ const p=portfolio;
+ el('portfolioStats').textContent=rows.length+' pares · saldo '+fmt(p.equity,4)+' USDT · '+pct(p.equity/rows[0].initial-1)+' · '+p.trades+' operações · '+p.wins+' vitórias · custos '+fmt(p.costs,4)+' · queda máxima '+pct(p.drawdown);
+ const body=el('portfolioLedger');body.replaceChildren();
+ const utc=t=>new Date(t).toISOString().slice(0,16).replace('T',' ');
+ for(const x of p.ledger){
+  const tr=body.insertRow();
+  for(const v of [x.symbol,utc(x.time),utc(x.exit_time),pct(x.expected),fmt(x.pnl,5),fmt(x.equity,4)])tr.insertCell().textContent=v;
+  tr.cells[4].className=x.pnl>=0?'good':'bad';
+ }
+ el('portfolioCsv').onclick=()=>{
+  const {ledger,...summary}=p;
+  const record=x=>({...x,final_equity:summary.equity,total_trades:p.trades,total_wins:p.wins,total_costs:p.costs,max_drawdown:p.drawdown});
+  exportRows(ledger.length?ledger.map(record):[record({})],'RV-carteira.csv');
+ };
+}
 let batch=[];
 function showPair(i){
  const r=batch[i];datasetLabel=r.dataset;currentSource=r.source;currentConfig=r.config;render(r);
@@ -238,19 +331,25 @@ function fastSummary(r){
  el('saveSelector').onclick=()=>exportRows(r.selector_audit,'rv-seletor.csv');
 }
 function showBatch(rows){
- batch=rows;
- const multi=isFast(rows[0]);
+ batch=rows;portfolioView(rows);
+ const multi=isFast(rows[0]),wide=!multi&&rows.length>2;
  el('batch').classList.toggle('hidden',rows.length<2);
  el('pair').replaceChildren(...rows.map((r,i)=>new Option(r.dataset,i)));
  const body=el('pairs');body.replaceChildren();
  const head=body.closest('table').tHead.rows[0];head.replaceChildren();
- for(const label of (multi?['Par','Impulso','Recuperação','Sem confirmação','Com confirmação','Operações confirmadas','Custos','Queda','Manter']:['Estratégia','Operações BTC','Retorno BTC','Operações ETH','Retorno ETH'])){
+ for(const label of (wide?['Par','Base','Calendário','Saída dinâmica','Operações dinâmicas','Comprar e manter']:multi?['Par','Impulso','Recuperação','Sem confirmação','Com confirmação','Operações confirmadas','Custos','Queda','Manter']:['Estratégia','Operações BTC','Retorno BTC','Operações ETH','Retorno ETH'])){
   const th=document.createElement('th');th.textContent=label;head.append(th);
  }
  if(multi){
   for(const r of rows){
    const s=r.results[17],tr=body.insertRow();
    for(const v of [r.config.symbol,pct(r.results[14].return),pct(r.results[15].return),pct(r.results[16].return),pct(s.return),s.trades,fmt(s.costs,4),pct(s.drawdown),pct(r.results[2].return)])tr.insertCell().textContent=v;
+  }
+ }else if(wide){
+  for(const r of rows){
+   const tr=body.insertRow(),s=r.season;
+   const ret=a=>a?pct(a.equity/r.initial-1):'—';
+   for(const v of [r.config.symbol,ret(s?.base),ret(s?.calendar),ret(s?.adaptive),s?.adaptive?.trades??'—',pct(r.results[2].return)])tr.insertCell().textContent=v;
   }
  }else if(rows.length===2){
   rows[0].results.forEach((s,i)=>{
@@ -262,15 +361,16 @@ function showBatch(rows){
 }
 el('both').onclick=()=>simulate(false);
 el('quick').onclick=()=>simulate(true);
-async function simulate(fast){
+el('six').onclick=()=>simulate(false,true);
+async function simulate(fast,six=false){
  const msg=el('message');
  const controls=Array.from(document.querySelectorAll('aside button,aside input,aside select')).filter(x=>!x.disabled);
  try{
-  const days=Number(el(fast?'fastDays':'autoDays').value),train=fast?3:60;
+  const days=Number(el(six?'sixDays':fast?'fastDays':'autoDays').value),train=fast?3:60;
   const end=Math.floor((Date.now()-60000)/day)*day;
   const q=new URLSearchParams({mode:'dynamic',interval:fast?'1m':'15m',days,start:end-(days+train)*day,end,capital:val('capital'),fraction:val('fraction')/100,min_order:val('min_order'),fee:val('fee')/100,slippage:val('slippage')/100,drawdown:val('drawdown')/100});
   controls.forEach(x=>x.disabled=true);
-  const rows=[],errors=[],assets=fast?fastPairs:fastPairs.slice(0,2);
+  const rows=[],errors=[],assets=(fast||six)?fastPairs:fastPairs.slice(0,2);
   for(const [idx,symbol] of assets.entries()){
    msg.className='working';msg.textContent=(idx+1)+'/'+assets.length+' · Baixando e simulando '+symbol+'…';
    q.set('symbol',symbol);
@@ -287,6 +387,7 @@ async function simulate(fast){
  finally{controls.forEach(x=>x.disabled=false)}
 }
 function dynamicReport(r){
+ seasonView('dynamicSeason',r.season,r.initial,currentSource==='demo');
  periodStats(r);periodView(r);fastSummary(r);
  inspectReport(r);
  el('context').textContent=(r.flow?'Fluxo agressor e contagem de negócios disponíveis.':'Sem fluxo agressor. Usando preços e volume.')+' Dados de '+r.step_ms/60000+' min. O gráfico patrimonial mostra as três primeiras estratégias. O seletor curto pode reduzir a exposição por volatilidade.';
@@ -326,7 +427,7 @@ function render(r){
  (dyn?['Dinâmica filtrada','Saída em 4 h','Comprar e manter']:['Seleção walk-forward','Operar sempre','Caixa']).forEach((name,i)=>legend[i].lastChild.textContent=name);
  if(dyn){dynamicReport(r);for(const s of r.results)s.return=s.equity/r.initial-1;}
 
- if(!dyn)diagnostics(r);current=r;el('export').disabled=false;const s=r.results[isFast(r)?17:dyn?0:5];
+ if(!dyn){diagnostics(r);el('dynamicSeason').classList.add('hidden');}current=r;el('export').disabled=false;const s=r.results[isFast(r)?17:dyn?0:5];
  el('equity').previousElementSibling.textContent=isFast(r)?'Saldo · com confirmação':'Capital final · seleção';
  el('equity').textContent=fmt(s.equity,4);el('ret').textContent=pct(s.return);el('ret').className=s.return>0?'good':s.return<0?'bad':'muted';
  el('trades').textContent=s.trades;el('dd').textContent=pct(s.drawdown);
@@ -380,7 +481,7 @@ function draw(){
 }
 window.addEventListener('resize',draw);
 el('run').addEventListener('click',async()=>{
- const button=el('run'), message=el('message');button.disabled=true;el('both').disabled=true;el('quick').disabled=true;el('export').disabled=true;message.className='working';message.textContent='Carregando dados e avaliando janelas...';
+ const button=el('run'), message=el('message');button.disabled=true;el('both').disabled=true;el('six').disabled=true;el('quick').disabled=true;el('export').disabled=true;message.className='working';message.textContent='Carregando dados e avaliando janelas...';
  try{
  const q=new URLSearchParams({mode:el('mode').value,group:el('group').value,capital:val('capital'),fraction:val('fraction')/100,min_order:val('min_order'),fee:val('fee')/100,slippage:val('slippage')/100,drawdown:val('drawdown')/100});
  if(q.get('mode')==='dynamic'&&el('days').value)q.set('days',el('days').value);
@@ -398,11 +499,11 @@ el('run').addEventListener('click',async()=>{
  for(const b of document.querySelectorAll('[data-source]'))b.disabled=true;
  const response=await fetch('/api/'+activeSource+'?'+q.toString(),{method:'POST',headers:{'Content-Type':'text/plain'},body});
  const result=await response.json();if(!response.ok)throw Error(result.error||'Falha na pesquisa.');
- batch=[];el('batch').classList.add('hidden');datasetLabel=label;currentSource=activeSource;currentConfig=Object.fromEntries(q.entries());render(result);message.textContent='Pesquisa concluída. Nenhuma ordem real executada.';message.className='working';
+ batch=[];portfolioView([]);el('batch').classList.add('hidden');datasetLabel=label;currentSource=activeSource;currentConfig=Object.fromEntries(q.entries());render(result);message.textContent='Pesquisa concluída. Nenhuma ordem real executada.';message.className='working';
  }catch(e){message.textContent=e.message;message.className='error';if(current)el('export').disabled=false;}
- finally{button.disabled=false;el('both').disabled=false;el('quick').disabled=false;for(const b of document.querySelectorAll('[data-source]'))b.disabled=false;}
+ finally{button.disabled=false;el('both').disabled=false;el('six').disabled=false;el('quick').disabled=false;for(const b of document.querySelectorAll('[data-source]'))b.disabled=false;}
 });
-el('export').addEventListener('click',()=>{if(!current)return;const blob=new Blob([JSON.stringify(batch.length>1?{reports:batch}:{dataset:datasetLabel,source:currentSource,config:currentConfig,...current},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='RV-'+(current.version||'classic')+'-'+(batch.length>1?batch.map(r=>r.config.symbol.replace('USDT','')).join('-'):(currentConfig.symbol||currentSource))+'-'+new Date(current.first_test).toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+el('export').addEventListener('click',()=>{if(!current)return;const blob=new Blob([JSON.stringify(batch.length>1?{reports:batch,portfolio}:{dataset:datasetLabel,source:currentSource,config:currentConfig,...current},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='RV-'+(current.version||'classic')+'-'+(batch.length>1?batch.map(r=>r.config.symbol.replace('USDT','')).join('-'):(currentConfig.symbol||currentSource))+'-'+new Date(current.first_test).toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
 let lastDaily=null;
 const iso=t=>new Date(t).toISOString().slice(0,10);
 const today=()=>Math.floor((Date.now()-60000)/day)*day;
@@ -452,6 +553,7 @@ function renderReplay(data){
  el('opCsv').onclick=()=>exportRows(models.flatMap(m=>m.rows.map(r=>({horizon:m.horizon,...r}))),'RV-'+data.pair+'-oportunidades.csv');
 }
 function dailyView(data){
+ seasonView('dailySeason',data.report.season,data.report.initial);
  renderReplay(data);
  lastDaily=data;
  const r=data.report,d=r.days,n=d.length;
@@ -477,7 +579,7 @@ function dailyView(data){
  showHours();
  const reasons=new Map();for(const p of r.predictions)reasons.set(p.action,(reasons.get(p.action)||0)+1);
  el('dModel').textContent='Erro absoluto médio · modelo '+pct(r.mae_model)+' / previsão zero '+pct(r.mae_zero)+' · Brier '+fmt(r.brier,4)+' · '+Array.from(reasons,([s,k])=>s+' '+k).join(' · ');
- const file='RV-0.9.2-'+data.pair+'-'+data.interval+'-'+iso(d[0].date_ms);
+ const file='RV-0.9.3-'+data.pair+'-'+data.interval+'-'+iso(d[0].date_ms);
  el('dCsv').onclick=()=>exportRows(d.map((x,i)=>({utc:iso(x.date_ms),...x,...Object.fromEntries(Object.entries(days24[i]).map(([k,v])=>["swing_"+k,v]))})),file+'-dias.csv');
  el('pCsv').onclick=()=>exportRows(r.predictions.map(x=>({utc:new Date(x.time).toISOString(),...x})),file+'-previsoes.csv');
  el('dJson').onclick=()=>{const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));link.download=file+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)};

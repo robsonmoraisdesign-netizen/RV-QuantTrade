@@ -153,9 +153,81 @@ def audit(symbol, factor, report, period, method):
     return rows, summary
 
 
+WEEK = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
+
+
+def weighted(cells, field):
+    count = sum(c["n"] for c in cells)
+    return math.fsum(c["n"] * c[field] for c in cells) / count if count else None
+
+
+def audit_season(symbol, factor, report, period):
+    # The Rust profile is already in Fortaleza time. No second UTC conversion.
+    season = report["season"]
+    result = {"pair": symbol, "period": period, "factor": factor}
+    for method in ("base", "calendar", "adaptive"):
+        account = season[method]
+        assert type(account["trades"]) is int and type(account["wins"]) is int
+        assert 0 <= account["wins"] <= account["trades"]
+        assert all(math.isfinite(account[k]) for k in ("equity", "costs", "drawdown"))
+        assert account["equity"] > 0 and account["costs"] >= 0 and 0 <= account["drawdown"] <= 1
+        if not account["trades"]:
+            close(account["equity"], report["initial"])
+            close(account["costs"], 0)
+        result[method] = {key: account[key] for key in ("equity", "trades", "wins", "drawdown", "costs")}
+
+    # A valid run can have no qualifying entry. Inspect only signals actually emitted.
+    for event in season.get("signals", []):
+        assert all(math.isfinite(event[k]) for k in
+                   ("time", "expected", "open", "close", "exit_time", "net", "low"))
+        assert event["time"] < event["exit_time"] and event["open"] > 0 and event["close"] > 0
+
+    cells = season["profile"]
+    by_hour = {hour: [] for hour in range(24)}
+    by_day = {day: [] for day in range(7)}
+    seen = set()
+    for c in cells:
+        day, hour = c["day"], c["hour"]
+        assert type(day) is int and day in by_day and type(hour) is int and hour in by_hour
+        assert (day, hour) not in seen
+        seen.add((day, hour))
+        assert type(c["n"]) is int and c["n"] >= 0
+        assert all(math.isfinite(c[k]) for k in ("volume", "volatility", "net"))
+        assert c["volume"] >= 0 and c["volatility"] >= 0
+        by_hour[hour].append(c)
+        by_day[day].append(c)
+    assert len(seen) == 168
+    hours = {h: weighted(group, "volume") for h, group in by_hour.items()}
+    days = {d: weighted(group, "volume") for d, group in by_day.items()}
+    assert None not in hours.values() and None not in days.values()
+    weekend = weighted([c for c in cells if c["day"] >= 5], "volume")
+    weekday = weighted([c for c in cells if c["day"] < 5], "volume")
+    result.update(weekend_ratio=round(weekend / weekday, 8) if weekday else None,
+                  peak=max(hours, key=hours.get), quiet=min(hours, key=hours.get),
+                  peakday=max(days, key=days.get), quietday=min(days, key=days.get))
+    print("SEASON " + json.dumps(result, separators=(",", ":"), allow_nan=False), flush=True)
+
+    def row(group, day=None, hour=None):
+        n = sum(c["n"] for c in group)
+        return {
+            "Par": symbol, "Janela": period, "Custos (x)": factor,
+            "Dia da semana (Fortaleza)": WEEK[day] if day is not None else None,
+            "Hora (Fortaleza UTC-3)": hour, "Observações": n,
+            "Volume médio (ativo base)": weighted(group, "volume"),
+            "Amplitude relativa média (%)": 100 * weighted(group, "volatility") if n else None,
+            "Retorno líquido médio em 4 h (%)": 100 * weighted(group, "net") if n else None,
+        }
+
+    grid = [row([c], c["day"], c["hour"]) for c in sorted(cells, key=lambda c: (c["day"], c["hour"]))]
+    totals = [row(group, day=d) for d, group in by_day.items()]
+    totals.extend(row(group, hour=h) for h, group in by_hour.items())
+    return grid, totals
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     details, summaries = [], []
+    seasons, seasonal_totals = [], []
     with TemporaryDirectory(prefix="rv_daily_") as temp, ThreadPoolExecutor(max_workers=4) as pool:
         root = Path(temp)
         for period, (first_month, train) in WINDOWS.items():
@@ -173,12 +245,19 @@ def main():
                                     "--days", str(DAYS), "--report", str(dest), *args],
                                    check=True, stdout=subprocess.DEVNULL)
                     report = json.loads(dest.read_text(encoding="utf-8"))
+                    grid, totals = audit_season(symbol, factor, report, period)
+                    seasons.extend(grid)
+                    seasonal_totals.extend(totals)
                     for method in ("DAILY", "SWING"):
                         days, summary = audit(symbol, factor, report, period, method)
                         details.extend(days)
                         summaries.append(summary)
     assert len(summaries) == len(PAIRS) * len(SCENARIOS) * len(WINDOWS) * 2 == 48
     assert len(details) == len(summaries) * DAYS
+    assert len(seasons) == 168 * len(summaries) // 2
+    assert len(seasonal_totals) == 31 * len(summaries) // 2
+    write_table(OUT / "sazonalidade.csv", seasons)
+    write_table(OUT / "sazonalidade_resumo.csv", seasonal_totals)
     write_table(OUT / "diario.csv", details)
     write_table(OUT / "resumo_diario.csv", summaries)
 

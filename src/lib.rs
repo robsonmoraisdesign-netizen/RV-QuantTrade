@@ -10,3 +10,4 @@ pub mod dynamic;
 
 pub mod history;
 pub mod daily;
+pub mod season;

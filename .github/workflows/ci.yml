@@ -60,6 +60,8 @@ jobs:
         run: python tools/validate_daily.py
       - name: Check causal opportunity replay
         run: node tools/replay.cjs reports/*-daily-*.json > reports/replay.txt && cat reports/replay.txt
+      - name: Reconcile seasonal portfolios
+        run: node tools/portfolio.cjs reports/*-daily-*.json
       - name: Compare historical windows
         run: python tools/compare_windows.py
       - uses: actions/upload-artifact@v4

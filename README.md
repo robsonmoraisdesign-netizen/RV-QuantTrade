@@ -1,4 +1,12 @@
-# RV-QuantTrade 0.9.2
+# RV-QuantTrade 0.9.3
+
+## Dia e hora por moeda
+
+Rode um novo treino ou uma comparação dinâmica. A seção Dia e hora mostra o perfil do treino em Fortaleza (UTC−3). Relatórios anteriores podem ser lidos, mas precisam de novo cálculo para obter o mapa. Os cortes de teste e relatórios diários seguem em UTC. Cada célula usa os exemplos de quatro horas completos no treino. Volume na moeda-base e amplitude relativa correspondem à primeira hora. O retorno líquido vai da abertura ao último fechamento das quatro horas. A amostra de cada célula é pequena e janelas consecutivas se sobrepõem.
+
+As três contas aprendem a cada hora com todas as janelas já encerradas, incluindo compras recusadas. A primeira usa direção, volume e amplitude da hora anterior em relação às quatro anteriores e exige 12 ocorrências do contexto. A segunda soma à estimativa líquida a média de três desvios suavizados em relação ao retorno geral, por hora, dia e combinação. Mínimos de 12, 48 e 3 observações e pesos de regularização de 24, 96 e 8 respectivamente. A terceira mantém esse sinal e tenta sair mais cedo. Após alcançar 0,1% líquido em fechamento, se a variação da vela desacelerar, vende na abertura seguinte. Todas exigem previsão positiva e respeitam fração, mínimo e suspensão. A previsão é de quatro horas, mesmo quando há saída antecipada. Os últimos horários sem quatro horas completas ficam fora. O mapa inicial fica fixo para auditoria.
+
+Em Comparar 18 estratégias, escolha **Simular 6 pares · 15 min**. A carteira comum usa o maior retorno previsto positivo de cada hora e uma posição por vez. Empates seguem ordem alfabética. Usa a saída dinâmica. Resultados isolados não são somados. Confira o número de pares se houver erro na coleta. O lote JSON inclui portfolio, os sinais e o mapa de cada moeda. A seleção é experimental e não envia ordens reais.
 
 ## Oportunidades perdidas
 
