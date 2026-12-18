@@ -7,3 +7,6 @@ pub mod models;
 pub mod market;
 pub mod dashboard;
 pub mod dynamic;
+
+pub mod history;
+pub mod daily;

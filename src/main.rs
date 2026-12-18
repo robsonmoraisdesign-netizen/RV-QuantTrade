@@ -32,19 +32,21 @@ fn execute() -> Result<(), String> {
             println!("DEMO: fictional market data. Not evidence of profitability.");
             synthetic(1500)
         },
-        "dynamic" | "backtest" | "research" => read_csv(args.next().ok_or("Provide the input CSV path")?)?,
+        "daily" | "dynamic" | "backtest" | "research" => read_csv(args.next().ok_or("Provide the input CSV path")?)?,
         "help" | "--help" | "-h" => {
-            println!("RV-QuantTrade 0.8.1 | Research only\n\nCommands:\n  dynamic <file.csv> --report result.json\n  dashboard [--no-open]\n  demo\n  backtest <file.csv>\n  research-demo\n  research <file.csv>\n  fetch <symbol> <interval> <start_ms> <end_ms> <output.csv>\n\nResearch: --group 1|4|16\nOptions: --capital 100 --fraction 0.10 --fee 0.001 --slippage 0.0005\n         --min-order 5 --confidence 0.65 --max-drawdown 0.10 --report trades.csv");
+            println!("RV-QuantTrade 0.9.0 | Research only\n\nCommands:\n  daily <file.csv> --days 30 --report daily.json\n  dynamic <file.csv> --report result.json\n  dashboard [--no-open]\n  demo\n  backtest <file.csv>\n  research-demo\n  research <file.csv>\n  fetch <symbol> <interval> <start_ms> <end_ms> <output.csv>\n\nResearch: --group 1|4|16\nOptions: --capital 100 --fraction 0.10 --fee 0.001 --slippage 0.0005\n         --min-order 5 --confidence 0.65 --max-drawdown 0.10 --report trades.csv");
             return Ok(());
         },
         _ => return Err(format!("Unknown command: {command}")),
     };
+    let mut days=30usize;
     let mut group=1usize;
     let mut cfg = Config::default();
     let mut report_path = None;
     while let Some(key) = args.next() {
         let value = args.next().ok_or_else(|| format!("Missing value for {key}"))?;
         if key == "--report" { report_path = Some(value); continue; }
+        if key=="--days" && command=="daily"{days=value.parse().map_err(|_|"Invalid test days")?;continue;}
         if key=="--group" && is_research {group=value.parse().map_err(|_|"Invalid group")?;continue;}
         let v: f64 = value.parse().map_err(|_| format!("Invalid value for {key}"))?;
         match key.as_str() {
@@ -58,8 +60,8 @@ fn execute() -> Result<(), String> {
             _ => return Err(format!("Unknown option: {key}")),
         }
     }
-    if command=="dynamic"{
-        let json=rv_quanttrade::dynamic::run(&rows,cfg)?;
+    if matches!(command.as_str(),"dynamic"|"daily"){
+        let json=if command=="daily" {rv_quanttrade::daily::run(&rows,cfg,days)?} else {rv_quanttrade::dynamic::run(&rows,cfg)?};
         if let Some(path)=report_path {fs::write(path,json).map_err(|e|e.to_string())?;}else{println!("{json}");}
         return Ok(());
     }

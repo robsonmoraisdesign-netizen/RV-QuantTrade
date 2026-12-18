@@ -1,12 +1,15 @@
 """Integration test for the compiled local dashboard."""
 import json
+import os
+import tempfile
 import queue
 import subprocess
 import sys
 import threading
 import urllib.request
 
-proc = subprocess.Popen([sys.argv[1], "dashboard", "--no-open"], stdout=subprocess.PIPE,
+tmp=tempfile.TemporaryDirectory()
+proc = subprocess.Popen([sys.argv[1], "dashboard", "--no-open"], stdout=subprocess.PIPE,env=dict(os.environ,RV_QUANT_HOME=tmp.name),
                         stderr=subprocess.STDOUT, text=True, bufsize=1)
 lines = queue.Queue()
 threading.Thread(target=lambda: [lines.put(line) for line in proc.stdout], daemon=True).start()
@@ -46,12 +49,34 @@ try:
         minute=json.load(res)
     assert minute["step_ms"]==60000 and sum(x["decisions"] for x in minute["selector_audit"])==1440
     assert all(s["trades"]==0 for s in minute["results"][14:])
+    key="?symbol=BTCUSDT&interval=1m"
+    with urllib.request.urlopen(urllib.request.Request(url+"api/daily-csv"+key+"&days=1",data=candles.encode())) as response:
+        saved_daily=json.load(response)
+    with urllib.request.urlopen(urllib.request.Request(url+"api/last"+key,data=b"")) as response:
+        assert saved_daily==json.load(response)
+    daily=saved_daily["report"]
+    assert len(daily["predictions"])==24 and len(daily["days"])==1 and daily["equity"]==100
+    assert daily["days"][0]["oracle_ret"]==0
     if "--browser" in sys.argv:
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
             browser=pw.chromium.launch(channel="chrome")
             page=browser.new_page(locale="pt-BR")
             page.goto(url)
+            page.select_option("#di","1m")
+            page.click("#dLast")
+            page.wait_for_selector("#dBody tr")
+            assert page.locator("#pBody tr").count()==24
+            assert page.inner_text("#dHits")=="0 / 1"
+            page.select_option("#ds","csv")
+            page.fill("#dn","1")
+            page.set_input_files("#dfiles",{"name":"BTCUSDT-1m-2026-01.csv","mimeType":"text/csv","buffer":candles.encode()})
+            page.click("#dRun")
+            page.wait_for_function("document.getElementById('dStatus').textContent.includes('Relatório salvo')")
+            with page.expect_download() as file:
+                page.click("#dJson")
+            assert len(json.loads(file.value.path().read_text())["report"]["models"])==1
+            page.click("#tabLegacy")
             page.click('[data-source="demo"]')
             page.click('#run')
             page.wait_for_selector('#books tr')
@@ -76,7 +101,7 @@ try:
             assert "7,00 dias" in page.inner_text("#period")
             with page.expect_download() as saved:
                 page.click("#export")
-            assert saved.value.suggested_filename.startswith("RV-0.8.1-BTC-ETH-")
+            assert saved.value.suggested_filename.startswith("RV-0.9.0-BTC-ETH-")
             paired=json.loads(saved.value.path().read_text())["reports"]
             assert len(paired)==2 and all(len(r["results"])==18 for r in paired)
             assert paired[0]["results"][2]["excess_pp"]==0
@@ -95,3 +120,4 @@ try:
 finally:
     proc.terminate()
     proc.wait(timeout=10)
+    tmp.cleanup()

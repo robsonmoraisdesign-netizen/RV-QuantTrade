@@ -19,6 +19,49 @@ fn respond(stream:&mut TcpStream,status:&str,kind:&str,body:&str)->std::io::Resu
     write!(stream,"HTTP/1.1 {status}\r\nContent-Type: {kind}; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n\r\n",body.len())?;
     stream.write_all(body.as_bytes())
 }
+fn daily_api(path:&str,q:&str,body:&[u8],cfg:Config)->Result<String,String>{
+    use std::fs;
+    use std::collections::hash_map::DefaultHasher;
+    use std::hash::{Hash,Hasher};
+    let pair=param(q,"symbol").ok_or("Par ausente")?;
+    let interval=param(q,"interval").ok_or("Intervalo ausente")?;
+    if !matches!(pair,"BTCUSDT"|"ETHUSDT"|"SOLUSDT"|"BNBUSDT"|"XRPUSDT"|"DOGEUSDT") ||
+       !matches!(interval,"1m"|"5m"|"15m"){return Err("Par ou intervalo inválido".into());}
+    let root=crate::history::root()?.join("reports").join("0.9.0").join(pair).join(interval);
+    if path=="/api/last"{
+        let latest=fs::read_dir(&root).ok().into_iter().flatten().flatten()
+            .map(|e|e.path()).filter(|p|p.extension().is_some_and(|e|e=="json"))
+            .max_by_key(|p|p.metadata().and_then(|m|m.modified()).ok())
+            .ok_or("Nenhum treino salvo para este par e intervalo.")?;
+        return fs::read_to_string(latest).map_err(|e|e.to_string());
+    }
+    let days:usize=number(q,"days")?;
+    if !(1..=365).contains(&days){return Err("Use de 1 a 365 dias de teste".into());}
+    let (rows,new,source)=if path=="/api/daily-csv" {
+        let r=merge(std::str::from_utf8(body).map_err(|_|"CSV deve ser UTF-8")?)?;
+        if r.len()>350000 || r[1].time-r[0].time!=market::interval_ms(interval)?{return Err("Intervalo incorreto ou mais de 350 mil velas".into());}
+        (r,0,"csv")
+    } else {
+        let start:u64=number(q,"start")?;
+        let end:u64=number(q,"end")?;
+        if end.saturating_sub(start)<(days as u64+1)*86400000 {return Err("Inclua pelo menos um dia anterior ao teste".into());}
+        let (r,n)=crate::history::load(pair,interval,start,end,param(q,"offline")==Some("1"))?;
+        (r,n,"binance")
+    };
+    let report=crate::daily::run(&rows,cfg,days)?;
+    let end=rows.last().unwrap().time+market::interval_ms(interval)?;
+    let data=format!(r#"{{"pair":"{pair}","interval":"{interval}","source":"{source}","start":{},"end_exclusive":{end},"candles":{},"new_candles":{new},"config":{{"capital":{},"fraction":{},"fee":{},"slippage":{},"min_order":{},"drawdown":{}}},"report":{report}}}"#,rows[0].time,rows.len(),cfg.capital,cfg.fraction,cfg.fee,cfg.slippage,cfg.min_order,cfg.max_drawdown);
+    fs::create_dir_all(&root).map_err(|e|format!("Erro ao salvar histórico: {e}"))?;
+    let mut hasher=DefaultHasher::new();
+    data.hash(&mut hasher);
+    let dest=root.join(format!("{}-{:016x}.json",end,hasher.finish()));
+    let temp=dest.with_extension(format!("{}.tmp",std::process::id()));
+    fs::write(&temp,&data).map_err(|e|e.to_string())?;
+    if dest.exists(){fs::remove_file(&dest).map_err(|e|e.to_string())?;}
+    fs::rename(temp,dest).map_err(|e|e.to_string())?;
+    Ok(data)
+}
+
 fn handle(stream:&mut TcpStream,port:u16)->Result<(),String>{
     stream.set_read_timeout(Some(Duration::from_secs(15))).map_err(|e|e.to_string())?;
     stream.set_write_timeout(Some(Duration::from_secs(15))).map_err(|e|e.to_string())?;
@@ -51,6 +94,7 @@ fn handle(stream:&mut TcpStream,port:u16)->Result<(),String>{
     if method!="POST"{respond(stream,"404 Not Found","text/plain","Not found").map_err(|e|e.to_string())?;return Ok(());}
     let result=(||->Result<String,String>{
         let cfg=config(q)?;
+        if matches!(path,"/api/daily"|"/api/daily-csv"|"/api/last"){return daily_api(path,q,&body,cfg);}
         let rows=match path{
             "/api/demo"=>synthetic(1500),
             "/api/csv"=>merge(std::str::from_utf8(&body).map_err(|_|"CSV must be UTF-8")?)?,
@@ -67,7 +111,7 @@ pub fn serve(open:bool)->Result<(),String>{
     let listener=TcpListener::bind(("127.0.0.1",0)).map_err(|e|e.to_string())?;
     let port=listener.local_addr().map_err(|e|e.to_string())?.port();
     let url=format!("http://127.0.0.1:{port}/");
-    println!("RV-QuantTrade 0.8.1 - dashboard local\n{url}\nPress Ctrl+C to stop. No real trades.");
+    println!("RV-QuantTrade 0.9.0 - dashboard local\n{url}\nPress Ctrl+C to stop. No real trades.");
     if open {
         let mut cmd=if cfg!(windows){let mut c=Command::new("cmd");c.args(["/C","start","",&url]);c}else if cfg!(target_os="macos"){let mut c=Command::new("open");c.arg(&url);c}else{let mut c=Command::new("xdg-open");c.arg(&url);c};
         if let Err(e)=cmd.spawn(){eprintln!("Open the URL manually: {e}");}

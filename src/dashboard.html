@@ -5,11 +5,51 @@
 <title>RV QuantTrade | Pesquisa</title>
 <style>
 :root{color-scheme:dark;--bg:#11151d;--panel:#191f29;--border:#303949;--text:#edf1f7;--muted:#9caabd;--accent:#64d8be;--blue:#76a7ff;--red:#ff9494}*{box-sizing:border-box}body{margin:0;color:var(--text);background:var(--bg);font-family:Inter,Segoe UI,Arial,sans-serif;font-size:14px}button,input,select{font:inherit}header{height:68px;padding:0 28px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);background:#151a23}header strong{font-size:21px;letter-spacing:-.7px}header small{color:var(--muted);margin-left:10px}.status{display:flex;gap:8px;align-items:center;color:var(--accent);font-size:12px}.dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}main{max-width:1500px;margin:auto;display:grid;grid-template-columns:305px minmax(0,1fr);gap:20px;padding:24px}.box{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px}aside{align-self:start;display:grid;gap:14px}h1{font-size:26px;margin:0 0 4px;letter-spacing:-.8px}h2{font-size:16px;margin:0 0 16px}p{line-height:1.5;color:var(--muted);margin:8px 0}label{display:block;color:#c2cbd8;font-size:12px;margin-bottom:6px}input,select{width:100%;border:1px solid var(--border);border-radius:7px;background:#121720;color:var(--text);height:38px;padding:8px 10px;min-width:0}input[type=file]{height:auto;font-size:11px;padding:8px}.formrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.field{margin-bottom:12px}button{background:#24313d;color:var(--text);border:1px solid #445365;border-radius:7px;padding:10px 13px;font-weight:600;cursor:pointer}button:hover{background:#344758}button.primary{background:var(--accent);border-color:var(--accent);color:#10211f}button:disabled{opacity:.45;cursor:not-allowed}button.full{width:100%;margin-top:7px}.switch{display:flex;gap:6px;margin-bottom:15px}.switch button{flex:1;padding:9px 6px;font-size:12px}.switch button.active{background:#243c3b;border-color:var(--accent);color:var(--accent)}.main{display:grid;gap:16px;align-content:start;min-width:0}.top{display:flex;align-items:center;justify-content:space-between;gap:12px}.metricgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.metric{min-height:100px}.metric span{font-size:12px;color:var(--muted);display:block}.metric strong{display:block;font-size:24px;margin-top:14px;font-weight:650;letter-spacing:-.8px;white-space:nowrap}.good{color:var(--accent)}.bad{color:var(--red)}.muted{color:var(--muted)}.chartbox{min-height:280px}canvas{width:100%;height:220px;display:block}.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted);margin-top:10px}.legend i{width:11px;height:3px;display:inline-block;margin-right:5px;vertical-align:middle}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:11px 8px;border-bottom:1px solid #2a3443;font-size:12px}th{color:var(--muted);font-weight:500}th:first-child,td:first-child{text-align:left}tr.selected{background:#20302e}td:first-child{font-weight:600}.folds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.fold{padding:13px;border:1px solid var(--border);border-radius:8px;background:#151a23}.fold b{display:block;margin:7px 0;color:var(--accent)}.fold small{display:block;color:var(--muted);line-height:1.6}.notice{border-left:3px solid #d8ac65;background:#25251f;padding:12px 14px;border-radius:5px;color:#d9c7a6;font-size:12px;line-height:1.5}.empty{color:var(--muted);text-align:center;padding:35px 10px}.hidden{display:none!important}#message{overflow-wrap:anywhere;line-height:1.45;font-size:12px}.error{color:var(--red)}.working{color:var(--accent)}@media(max-width:1050px){main{grid-template-columns:265px minmax(0,1fr);padding:16px}.metricgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.folds{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:740px){main{grid-template-columns:1fr}header{padding:0 16px}aside{grid-template-columns:1fr 1fr}.top{flex-wrap:wrap}h1{font-size:22px}}@media(max-width:500px){aside{grid-template-columns:1fr}.box{padding:14px}.metric strong{font-size:20px}}
+#lab aside label{margin-top:12px} #lab details{margin:14px 0} summary{cursor:pointer;color:var(--accent)} #lab th{position:sticky;top:0;background:var(--panel)} #lab .metric strong{font-size:clamp(16px,1.6vw,24px)} #lab aside{grid-template-columns:1fr} #dStatus{overflow-wrap:anywhere} #dPick{max-width:240px}
 </style>
 </head>
 <body>
-<header><div><strong>RV QuantTrade</strong><small>0.8.1</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
-<main>
+<header><div><strong>RV QuantTrade</strong><small>0.9.0</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
+<nav style="display:flex;gap:10px;margin:16px auto 0;max-width:1500px;padding:0 24px"><button id="tabDaily" class="primary">Treino diário</button><button id="tabLegacy">Comparar 18 estratégias</button></nav>
+<main id="lab">
+<aside><div class="box">
+<h2>Histórico e treino</h2>
+<div class="formrow"><div><label for="dp">Par Spot</label><select id="dp"><option>BTCUSDT</option><option>ETHUSDT</option><option>SOLUSDT</option><option>BNBUSDT</option><option>XRPUSDT</option><option>DOGEUSDT</option></select></div><div><label for="di">Velas</label><select id="di"><option>15m</option><option>5m</option><option>1m</option></select></div></div>
+<label for="ds">Fonte</label><select id="ds"><option value="online">Binance + histórico local</option><option value="offline">Somente histórico local</option><option value="csv">CSV do par selecionado</option></select>
+<div id="onlineRange"><label for="dstart">Início do histórico UTC</label><input type="date" id="dstart"><label for="dend">Fim exclusivo UTC</label><input type="date" id="dend"></div>
+<div id="fileRange" class="hidden"><label for="dfiles">CSVs consecutivos do mesmo par</label><input type="file" multiple accept=".csv" id="dfiles"><p>Até 64 MB. Confira o par e a duração das velas. Usamos somente dias UTC completos.</p></div>
+<label for="dn">Últimos dias para testar</label><input type="number" id="dn" value="30" min="1" max="365">
+<p id="trainHint"></p>
+<details><summary>Capital e risco</summary>
+<label for="dc">Capital (USDT)</label><input type="number" id="dc" value="100" min=".01" step=".01">
+<label for="dx">Exposição (%)</label><input type="number" id="dx" min=".01" max="100" value="10" step=".01">
+<label for="dm">Ordem mínima (USDT)</label><input type="number" id="dm" min=".01" value="5" step=".01">
+<label for="df">Taxa por lado (%)</label><input type="number" id="df" min="0" max="9.99" value="0.1" step=".001">
+<label for="dl">Deslizamento por lado (%)</label><input type="number" id="dl" min="0" max="9.99" value="0.05" step=".001">
+<label for="dr">Suspender ao perder (%)</label><input type="number" id="dr" min=".01" max="99" value="10" step=".01"></details>
+<button class="full primary" id="dRun">Treinar e avaliar</button>
+<button class="full" id="dLast">Abrir último treino deste par</button>
+<button class="full" id="dMore" disabled>Atualizar até hoje</button>
+<p id="dStatus" role="status">A primeira consulta requer internet. Os treinos ficam salvos neste computador.</p>
+</div></aside>
+<div class="main">
+<div class="top"><div><h1>Consistência diária</h1><p id="dTitle">Simulação por hora com atualização do modelo a cada dia UTC.</p></div><button id="dJson" disabled>Exportar JSON</button></div>
+<div class="metricgrid">
+<div class="box metric"><span>Saldo final · USDT</span><strong id="dBalance">—</strong></div>
+<div class="box metric"><span>Retorno acumulado</span><strong id="dNet">—</strong></div>
+<div class="box metric"><span>Dias com ganho ≥ 10%</span><strong id="dHits">—</strong></div>
+<div class="box metric"><span>Queda máxima</span><strong id="dRisk">—</strong></div></div>
+<div class="notice" id="dTarget">Meta de teste · 100 → 110 USDT em um dia. O simulador não aumenta a exposição para atingir a meta.</div>
+<div class="box"><h2>Saldo no fechamento diário</h2><p id="dSummary">O saldo passa de um dia para o seguinte. Dias sem operações entram na avaliação.</p><div id="dGraph"></div><p id="dStats"></p></div>
+<div class="box"><div class="top"><h2>Resultados por dia</h2><button id="dCsv" disabled>Baixar CSV</button></div>
+<div class="tablewrap" style="max-height:400px"><table><thead><tr><th>Dia UTC</th><th>Inicial</th><th>Final</th><th>Retorno</th><th>Trades</th><th>Vitórias</th><th>Custos</th><th>Meta ≥ 10%</th><th>Teto teórico*</th></tr></thead><tbody id="dBody"></tbody></table></div>
+<p>* Cenário impossível de antecipar. Seleciona depois do fato só as horas lucrativas, com os custos e a fração definidos, sem restrições de ordem mínima ou suspensão. Vale apenas para a regra de entrada e saída horária deste teste.</p></div>
+<div class="box"><div class="top"><h2>Previsões e decisões</h2><button id="pCsv" disabled>Baixar previsões</button></div><p id="dModel">O modelo aprende com altas e baixas de maior ou menor amplitude. A previsão de cada dia usa apenas dias anteriores.</p>
+<label for="dPick">Conferir um dia</label><select id="dPick"></select>
+<div class="tablewrap"><table><thead><tr><th>UTC</th><th>Cenário</th><th>Amostras</th><th>P(ganho)</th><th>Previsto</th><th>Realizado¹</th><th>Decisão</th><th>Lucro</th></tr></thead><tbody id="pBody"></tbody></table></div>
+<p>¹ Resultado teórico da hora após custos, mesmo sem entrada. O lucro considera somente as ordens simuladas.</p></div>
+</div></main>
+<main id="legacy" class="hidden">
 <aside><p id="message" role="status">Nenhuma ordem real será enviada.</p>
 <div class="box"><h2>Operações rápidas</h2>
 <label for="fastDays">Dias completos de teste · 1 min</label>
@@ -29,7 +69,7 @@
 <div id="demo-fields" class="hidden"><p>1.500 velas fictícias para testar o programa, não para medir rentabilidade real.</p></div>
 </div>
 <div class="box"><h2>Parâmetros de simulação</h2>
-<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.8.1</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 1, 5 ou 15 min. Principal até 4 h. Duas alternativas testam 24 h.</p></div>
+<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.9.0</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 1, 5 ou 15 min. Principal até 4 h. Duas alternativas testam 24 h.</p></div>
 <div class="field" id="duration"><label for="days">Teste no histórico selecionado</label><select id="days"><option value="">Segunda metade</option><option value="1">Último dia</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select><p>Reserve 580 velas anteriores em 1 min ou 300 nos demais intervalos.</p></div><div id="classic" class="field hidden"><label for="group">Velas por operação</label><select id="group"><option value="1">1 · intervalo original</option><option value="4">4 · 15 min vira 1 h</option><option value="16">16 · 15 min vira 4 h</option></select><p>O treino precisa de pelo menos 600 velas após agrupar.</p></div>
 <div class="field"><label for="capital">Capital (moeda de cotação)</label><input type="number" id="capital" value="100" min=".01" step=".01"></div>
 <div class="formrow"><div><label for="fraction">Exposição (%)</label><input type="number" id="fraction" value="10" min=".01" max="100" step=".01"></div><div><label for="min_order">Ordem mínima</label><input type="number" id="min_order" value="5" min=".01" step=".01"></div></div>
@@ -355,6 +395,100 @@ el('run').addEventListener('click',async()=>{
  finally{button.disabled=false;el('both').disabled=false;el('quick').disabled=false;for(const b of document.querySelectorAll('[data-source]'))b.disabled=false;}
 });
 el('export').addEventListener('click',()=>{if(!current)return;const blob=new Blob([JSON.stringify(batch.length>1?{reports:batch}:{dataset:datasetLabel,source:currentSource,config:currentConfig,...current},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='RV-'+(current.version||'classic')+'-'+(batch.length>1?batch.map(r=>r.config.symbol.replace('USDT','')).join('-'):(currentConfig.symbol||currentSource))+'-'+new Date(current.first_test).toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+let lastDaily=null;
+const iso=t=>new Date(t).toISOString().slice(0,10);
+const today=()=>Math.floor((Date.now()-60000)/day)*day;
+el('dstart').value=iso(today()-90*day);el('dend').value=iso(today());
+function switchLab(on){
+ el('lab').classList.toggle('hidden',!on);el('legacy').classList.toggle('hidden',on);
+ el('tabDaily').classList.toggle('primary',on);el('tabLegacy').classList.toggle('primary',!on);if(!on)draw();
+}
+el('tabDaily').onclick=()=>switchLab(true);el('tabLegacy').onclick=()=>switchLab(false);
+function settings(){
+ const csv=el('ds').value==='csv';
+ el('fileRange').classList.toggle('hidden',!csv);el('onlineRange').classList.toggle('hidden',csv);
+ const n=(Date.parse(el('dend').value)-Date.parse(el('dstart').value))/day;
+ el('trainHint').textContent=csv?'Os dias anteriores ao teste serão usados no treino.':(n-el('dn').value)+' dias de treino inicial · '+fmt(n*1440/parseInt(el('di').value),0)+' velas. Limite de 350 mil.';
+ el('dMore').disabled=!lastDaily||lastDaily.source!=='binance'||lastDaily.pair!==el('dp').value||lastDaily.interval!==el('di').value;
+}
+for(const id of ['dp','di','dn','dstart','dend','ds'])el(id).onchange=settings;
+settings();
+function line(body,values){
+ const tr=el(body).insertRow();for(const v of values)tr.insertCell().textContent=v;
+}
+function showHours(){
+ const date=Number(el('dPick').value);
+ el('pBody').replaceChildren();
+ for(const p of lastDaily.report.predictions.filter(x=>x.time>=date&&x.time<date+day)){
+  line('pBody',[new Date(p.time).toISOString().slice(11,16),p.bucket,p.n,pct(p.p_win),pct(p.expected),pct(p.actual),p.action,fmt(p.pnl,4)]);
+ }
+}
+el('dPick').onchange=showHours;
+function dailyView(data){
+ lastDaily=data;
+ const r=data.report,d=r.days,n=d.length;
+ const sum=key=>d.reduce((s,x)=>s+x[key],0), hits=d.filter(x=>x.hit).length;
+ el('dTitle').textContent=data.pair+' · '+data.interval+' · '+data.source+' · '+iso(d[0].date_ms)+' a '+iso(d[n-1].date_ms)+' UTC · '+r.models[0].train_hours+' horas iniciais de treino';
+ el('dBalance').textContent=fmt(r.equity,4);el('dNet').textContent=pct(r.equity/r.initial-1);
+ el('dRisk').textContent=pct(r.drawdown);el('dHits').textContent=hits+' / '+n;
+ el('dTarget').textContent='Meta diária · '+fmt(r.initial)+' → '+fmt(r.initial*1.1)+' USDT no primeiro dia. Depois, +10% sobre o saldo de abertura de cada dia. '+(r.halted?'Novas entradas suspensas por risco.':'Simulação sem garantia de retorno.');
+ el('dSummary').textContent=d.filter(x=>x.ret>0).length+' dias positivos · '+d.filter(x=>x.ret<0).length+' negativos · '+d.filter(x=>!x.trades).length+' sem operações · '+sum('trades')+' operações · '+fmt(sum('costs'),4)+' USDT em custos';
+ const a=[r.initial,...d.map(x=>x.end)],lo=Math.min(...a),hi=Math.max(...a);
+ const y=v=>hi===lo?74:133-118*(v-lo)/(hi-lo);
+ el('dGraph').innerHTML='<svg viewBox="0 0 780 150" style="width:100%;max-height:225px" role="img" aria-label="Saldo diário em USDT"><path d="M5 '+y(r.initial)+' H707" stroke="#8b9cb0" stroke-dasharray="5 4"/><polyline stroke="#64d8be" fill="none" stroke-width="2.6" points="'+a.map((v,j)=>(5+j*700/n)+','+y(v)).join(' ')+'"/><text x="712" y="'+(y(r.equity)+4)+'" fill="#64d8be" font-size="13">'+fmt(r.equity)+'</text></svg>';
+ el('dStats').textContent='Melhor dia '+pct(Math.max(...d.map(x=>x.ret)))+' · pior '+pct(Math.min(...d.map(x=>x.ret)))+' · comprar e manter '+fmt(r.hold_equity,4)+' USDT · caixa '+fmt(r.initial)+' USDT.';
+ el('dBody').replaceChildren();el('dPick').replaceChildren();
+ for(const x of [...d].reverse()){
+  const date=iso(x.date_ms);
+  line('dBody',[date,fmt(x.start,4),fmt(x.end,4),pct(x.ret),x.trades,x.wins,fmt(x.costs,4),x.hit?'Sim':'Não',pct(x.oracle_ret)]);
+  el('dPick').add(new Option(date,x.date_ms));
+ }
+ showHours();
+ const reasons=new Map();for(const p of r.predictions)reasons.set(p.action,(reasons.get(p.action)||0)+1);
+ el('dModel').textContent='Erro absoluto médio · modelo '+pct(r.mae_model)+' / previsão zero '+pct(r.mae_zero)+' · Brier '+fmt(r.brier,4)+' · '+Array.from(reasons,([s,k])=>s+' '+k).join(' · ');
+ const file='RV-0.9.0-'+data.pair+'-'+data.interval+'-'+iso(d[0].date_ms);
+ el('dCsv').onclick=()=>exportRows(d.map(x=>({utc:iso(x.date_ms),...x})),file+'-dias.csv');
+ el('pCsv').onclick=()=>exportRows(r.predictions.map(x=>({utc:new Date(x.time).toISOString(),...x})),file+'-previsoes.csv');
+ el('dJson').onclick=()=>{const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));link.download=file+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)};
+ for(const id of ['dCsv','pCsv','dJson'])el(id).disabled=false;
+}
+async function labRequest(operation){
+ const status=el('dStatus'),q=new URLSearchParams({symbol:el('dp').value,interval:el('di').value});
+ const widgets=[...document.querySelectorAll('#lab aside input,#lab aside select,#lab aside button')];
+ try{
+  let url='/api/daily',body='';
+  if(operation==='last')url='/api/last';
+  else if(operation==='more'){
+   const old=lastDaily;
+   if(today()<=old.end_exclusive)throw Error('O treino já inclui o último dia UTC completo.');
+   const days=old.report.days.length+(today()-old.end_exclusive)/day;
+   for(const [k,v] of Object.entries({...old.config,start:old.start,end:today(),days}))q.set(k,v);
+  }else{
+   const config={capital:val('dc'),fraction:val('dx')/100,min_order:val('dm'),fee:val('df')/100,slippage:val('dl')/100,drawdown:val('dr')/100,days:val('dn')};
+   for(const [k,v] of Object.entries(config))q.set(k,v);
+   if(el('ds').value==='csv'){
+    url='/api/daily-csv';
+    const files=Array.from(el('dfiles').files);
+    if(!files.length||files.reduce((s,f)=>s+f.size,0)>64e6)throw Error('Selecione até 64 MB de dados CSV.');
+    for(const f of files){
+     const parts=f.name.match(/^([a-z0-9]+)-(\d+m)-\d{4}-\d{2}/i);
+     if((files.length>1&&!parts)||(parts&&(parts[1].toUpperCase()!==q.get('symbol')||parts[2]!==q.get('interval'))))throw Error('Confira o par, intervalo e os nomes dos CSVs.');
+    }
+    body=(await Promise.all(files.map(f=>f.text()))).join('\n---RVFILE---\n');
+   }else{
+    q.set('start',Date.parse(el('dstart').value));q.set('end',Date.parse(el('dend').value));q.set('offline',Number(el('ds').value==='offline'));
+   }
+  }
+  widgets.forEach(x=>x.disabled=true);status.className='working';status.textContent='Processando o histórico e os dias de teste…';
+  const res=await fetch(url+'?'+q,{method:'POST',body}),data=await res.json();
+  if(!res.ok)throw Error(data.error);
+  dailyView(data);
+  status.textContent=operation==='last'?'Relatório local restaurado. Atualizar usa as configurações salvas e a internet.':data.source==='csv'?'Relatório salvo neste computador.':'Treino salvo. '+data.new_candles+' velas novas · '+(data.candles-data.new_candles)+' reutilizadas.';
+ }catch(err){status.className='error';status.textContent=err.message+(lastDaily?' O resultado anterior continua visível.':'')}
+ finally{widgets.forEach(x=>x.disabled=false);settings()}
+}
+el('dRun').onclick=()=>labRequest('run');el('dLast').onclick=()=>labRequest('last');el('dMore').onclick=()=>labRequest('more');
+
 </script>
 </body>
 </html>

@@ -1,3 +1,24 @@
+# RV-QuantTrade 0.9.0
+
+## Treino diário • simulação Spot
+
+Abra o executável. No painel Treino diário escolha par, velas de 1, 5 ou 15 minutos e fonte. O padrão usa BTCUSDT e 90 dias de dados, com 60 de treino inicial e 30 de teste. Configure capital e custos em Capital e risco. Clique em **Treinar e avaliar**. O teste é independente das 18 estratégias da segunda aba. Não há ordens reais, conexão com conta ou operação em segundo plano.
+
+O botão **Abrir último treino deste par** recupera o JSON mais recente do par e intervalo. Para um relatório da Binance, **Atualizar até hoje** mantém o início, o primeiro dia de teste e a configuração anterior e estende o teste até o último dia UTC completo. A execução reproduz o histórico desde o início para reconstruir parâmetros e saldos antes de processar os novos dias. Não soma resultados de testes diferentes. Não usa parâmetros futuros. A atualização requer acesso à internet se faltarem dados. Ao atingir o limite de dias ou velas, inicie outra janela. A atualização não acontece com o programa fechado.
+
+- Pasta padrão no Windows: %LOCALAPPDATA%/RV-QuantTrade. Em Linux: ~/.local/share/RV-QuantTrade. RV_QUANT_HOME permite definir outra raiz.
+- history guarda velas públicas por dia, par e intervalo, com verificação de integridade. São preenchidas lacunas de dias completos. Lotes curtos podem repetir a consulta de algumas velas para cobrir o mínimo do coletor. Os dias já íntegros permanecem em disco. O modo offline exige cobertura local completa. Limites de 600 a 350 mil velas, até 365 dias avaliados.
+- reports guarda o resultado, as previsões e os parâmetros diários. CSV gera um relatório separado e não alimenta o cache oficial. Para reunir meses selecione arquivos consecutivos do mesmo par com nomes originais. Dias parciais nas pontas ficam de fora. Os relatórios são locais e podem consumir espaço. Não os publique junto com o código.
+- Na CLI use `rv-quanttrade daily BTCUSDT-15m.csv --days 15 --report diario.json`. A CLI aceita um CSV, não grava no histórico do painel e exige ao menos um dia anterior de treino.
+
+## Como interpretar
+
+As horas UTC não se sobrepõem. O sinal considera a direção e a amplitude da hora anterior, com corte de 1% entre amplitude alta e baixa. Estima probabilidade de ganho, tamanho de ganho e perda e retorno líquido por grupo. O histórico geral tem peso de 12 observações. A entrada exige 12 observações específicas, expectativa líquida positiva e limites de risco respeitados. A posição simulada abre no início da hora e encerra no último fechamento da hora. O modelo aprende também com horas em que ficou fora. As estimativas são fixas durante o dia e atualizadas após o encerramento. O saque, a alavancagem e a venda a descoberto não fazem parte do modelo.
+
+O alvo de +0,1% líquido na posição mede o tempo até o primeiro fechamento que o alcança. Não dispara venda. A meta de +10% sobre o saldo de abertura mede o dia inteiro, incluindo custos e dias sem entrada. O teto horário usa conhecimento futuro de todas as horas lucrativas, sem trava por perda ou mínimo, apenas como diagnóstico. Não é previsão. A referência diária compra e vende no mesmo dia e a referência contínua compra uma vez. A queda desde o pico é marcada nos fechamentos. A suspensão impede novas entradas e não força a venda antes do fim da hora. O prejuízo pode ultrapassar o limite. Velas e custos fixos não representam fila, liquidez, latência ou execução garantida.
+
+O CI reconcilia 6 pares e 2 custos nos dados de janeiro a abril de 2026 (60 dias iniciais de treino, últimos 60 de teste). Gera diario.csv, resumo_diario.csv e os 12 JSONs. Há sobreposição com pesquisas anteriores. Resultados históricos não garantem retornos futuros.
+
 # RV-QuantTrade 0.8.1
 
 A versão 0.8.1 mantém as três contas rápidas originais e acrescenta a conta 18, Seletor com confirmação. A auditoria selector_audit refere-se à conta 18. Para cada tipo de sinal do seletor, registra operações hipotéticas sem sobreposição dentro do tipo, independentemente do tamanho mínimo ou da suspensão da conta. Usa as últimas 40 encerradas antes da abertura atual, incluindo histórico anterior ao teste. A média dos retornos líquidos sobre a posição precisa ser positiva nos dois grupos sucessivos de 20. O filtro é experimental. Setembro de 2026 é o teste adicional de 1 minuto após analisar junho e novembro.
