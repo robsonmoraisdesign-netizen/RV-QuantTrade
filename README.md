@@ -1,4 +1,20 @@
-# RV-QuantTrade 0.9.3
+# RV-QuantTrade 0.9.4
+
+## Retornos de 24 h e sete dias
+
+Em Treino diário ou Comparar 18 estratégias (dinâmico), execute uma nova simulação. Use ao menos 112 dias anteriores ao teste para as duas regras de agenda e mais de 56 para recuperação. Séries curtas podem manter essas contas em caixa. Os relatórios anteriores continuam acessíveis e precisam de recálculo para incluir cycles.
+
+Cada conta Spot tem a mesma fração de exposição, suspensão de novas compras por queda desde o pico, ordem mínima e custos dos dois lados. A posição é marcada ao preço de liquidação em cada fechamento, com venda no fim da série. As estatísticas usam blocos completos a partir da primeira meia-noite de Fortaleza. Último mede o intervalo até o último fechamento, inclusive quando o bloco local ainda está incompleto. Médias incluem períodos sem exposição.
+
+- Manter compra na abertura do teste e vende no fim.
+- Tendência compara as médias dos últimos 7 e 28 fechamentos locais à meia-noite. Entra acima de 1,01 e sai abaixo de 0,99 na razão curta/longa.
+- Rompimento compra após o fechamento superar os 20 anteriores e vende quando fecha abaixo dos 10 anteriores. Usa 28 dias de aquecimento como tendência.
+- Recuperação compra se a variação das últimas 24 h é inferior a −2% e a última hora fechou em alta com volume superior a 1,5 vez a média da mesma faixa nas oito semanas anteriores.
+- Agenda mede os retornos de 24 h da mesma hora e dia nas 16 semanas passadas. Requer duas metades de oito semanas com média líquida positiva e pelo menos cinco ganhos em cada. Agenda + volume exige também a confirmação de alta e volume da recuperação.
+
+As últimas três regras testam entradas na hora cheia e saem 24 h depois, sem sobreposição nem reentrada na mesma vela. A saída final pode antecipar o prazo. As estatísticas de padrões são um diagnóstico separado. Selecionam os extremos de frequência de alta e baixa no treino. O teste compara a frequência à dos demais grupos da mesma duração. O indicador forte exige passar no treino e teste pelo limite de Hoeffding com Bonferroni para 796 comparações por série a 5%. A dependência temporal e a seleção entre moedas limitam a interpretação. Preço estável não conta como alta ou baixa. Volume e horário não identificam causas.
+
+O script tools/cycles.py testa janeiro a novembro de 2024, 2025 e 2026, reservando os últimos 168 dias UTC de cada janela e preservando 2026 para comparação final. Sem garantia de independência de estudos anteriores. O programa não envia ordens reais.
 
 ## Dia e hora por moeda
 

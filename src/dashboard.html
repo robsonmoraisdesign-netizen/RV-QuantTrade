@@ -11,10 +11,11 @@
 .seasonGrid span{align-self:center}.seasonGrid button{border:0;background:#303949;height:25px;padding:0;border-radius:4px}
 .seasonGrid button:hover,.seasonGrid button:focus-visible{outline:2px solid white;outline-offset:-2px}
 .seasonInfo,#portfolioStats{background:#111720;border-radius:6px;padding:10px;color:var(--text);font-size:13px;font-variant-numeric:tabular-nums}
+.cycles{border-top:3px solid var(--accent)}.cycles small{color:var(--accent);font-size:11px;letter-spacing:1.1px}.cycles h2{margin:7px 0 0;font-size:20px}.cycles h3{font-size:15px;margin:20px 0 10px}.cycles .top{flex-wrap:wrap}.cycles select{max-width:260px}.cycles .tablewrap{max-height:295px;margin:10px 0}.cycles th{position:sticky;top:0;background:#121720!important;z-index:1}.cycles td:first-child{position:sticky;left:0;background:var(--panel)}.cycles tbody[id$="Windows"] tr:nth-child(4n+1),.cycles tbody[id$="Windows"] tr:nth-child(4n+2){background:#151b24}
 </style>
 </head>
 <body>
-<header><div><strong>RV QuantTrade</strong><small>0.9.3</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
+<header><div><strong>RV QuantTrade</strong><small>0.9.4</small></div><div class="status"><i class="dot"></i> MODO SIMULAÇÃO</div></header>
 <nav style="display:flex;gap:10px;margin:16px auto 0;max-width:1500px;padding:0 24px"><button id="tabDaily" class="primary">Treino diário</button><button id="tabLegacy">Comparar 18 estratégias</button></nav>
 <main id="lab">
 <aside><div class="box">
@@ -44,6 +45,7 @@
 <div class="box metric"><span>Retorno acumulado</span><strong id="dNet">—</strong></div>
 <div class="box metric"><span>Dias com ganho ≥ 10%</span><strong id="dHits">—</strong></div>
 <div class="box metric"><span>Queda máxima</span><strong id="dRisk">—</strong></div></div>
+<div id="dailyCycles" class="box cycles hidden"></div>
 <div id="dailySeason" class="box season hidden"></div>
 <div class="notice" id="dTarget">Meta de teste · 100 → 110 USDT em um dia. O simulador não aumenta a exposição para atingir a meta.</div>
 <div class="box"><div class="top"><h2>Oportunidades perdidas · aprendizado experimental</h2><button id="opCsv" disabled>Baixar análise</button></div>
@@ -86,7 +88,7 @@
 <div id="demo-fields" class="hidden"><p>1.500 velas fictícias para testar o programa, não para medir rentabilidade real.</p></div>
 </div>
 <div class="box"><h2>Parâmetros de simulação</h2>
-<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.9.3</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 1, 5 ou 15 min. Principal até 4 h. Duas alternativas testam 24 h.</p></div>
+<div class="field"><label for="mode">Método</label><select id="mode"><option value="dynamic">Dinâmica filtrada · 0.9.4</option><option value="fixed">Seleção clássica · 0.3</option></select><p id="hint">Use velas de 1, 5 ou 15 min. Principal até 4 h. Duas alternativas testam 24 h.</p></div>
 <div class="field" id="duration"><label for="days">Teste no histórico selecionado</label><select id="days"><option value="">Segunda metade</option><option value="1">Último dia</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select><p>Reserve 580 velas anteriores em 1 min ou 300 nos demais intervalos.</p></div><div id="classic" class="field hidden"><label for="group">Velas por operação</label><select id="group"><option value="1">1 · intervalo original</option><option value="4">4 · 15 min vira 1 h</option><option value="16">16 · 15 min vira 4 h</option></select><p>O treino precisa de pelo menos 600 velas após agrupar.</p></div>
 <div class="field"><label for="capital">Capital (moeda de cotação)</label><input type="number" id="capital" value="100" min=".01" step=".01"></div>
 <div class="formrow"><div><label for="fraction">Exposição (%)</label><input type="number" id="fraction" value="10" min=".01" max="100" step=".01"></div><div><label for="min_order">Ordem mínima</label><input type="number" id="min_order" value="5" min=".01" step=".01"></div></div>
@@ -107,6 +109,7 @@
 <p id="portfolioStats"></p><p>Uma posição por vez entre os pares disponíveis. Os saldos das contas individuais são independentes desta carteira.</p>
 <div class="tablewrap" style="max-height:275px"><table><thead><tr><th>Par</th><th>Entrada UTC</th><th>Saída UTC</th><th>Previsto</th><th>Resultado</th><th>Saldo</th></tr></thead><tbody id="portfolioLedger"></tbody></table></div></div>
 <div id="batch" class="box hidden"><h2>Comparação automática · contas separadas</h2><div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Operações BTC</th><th>Retorno BTC</th><th>Operações ETH</th><th>Retorno ETH</th></tr></thead><tbody id="pairs"></tbody></table></div><label for="pair">Ver detalhes e indicadores do par</label><select id="pair"></select></div>
+<div id="dynamicCycles" class="box cycles hidden"></div>
 <div id="dynamicSeason" class="box season hidden"></div>
 <div id="fastCard" class="box hidden"><h2>Operações de até 15 minutos</h2><p id="breakEven"></p>
 <div class="tablewrap"><table><thead><tr><th>Estratégia</th><th>Trades</th><th>Vitórias</th><th>Líquido</th><th>Custos</th><th>Minutos por trade</th><th>Queda máxima</th></tr></thead><tbody id="quickRows"></tbody></table></div>
@@ -229,6 +232,89 @@ function periodView(r){
  const p=r.period, s=r.results[0],alt=r.results[5];
  el('period').textContent='Treino inicial · '+fmt(p.training_days,2)+' dias   |   Teste · '+fmt(p.test_days,2)+' dias   |   '+p.test_utc.slice(0,16).replace('T',' ')+' até '+p.end_exclusive_utc.slice(0,16).replace('T',' ')+' UTC (fim exclusivo)';
  el('assessment').textContent='Controle de 4 h · '+s.trades+' operações, '+fmt(s.bars_held*r.step_ms/60000,0)+' min em posição. '+(s.trades<2?'Amostra insuficiente para avaliar recorrência. ':'')+'Sem os dois filtros adicionais, a Dinâmica 0.4 fez '+alt.trades+' operações e retornou '+pct(alt.return)+'. As alternativas usam contas independentes. Previsão 24 h e 24 h filtrada usam saída em um dia, salvo suspensão ou fim da amostra. Exigem 100 exemplos de treino completos por bloco. Frequência semanal é uma média.';
+}
+function cyclesView(id,cycles,initial,demo=false){
+ const panel=el(id);
+ panel.replaceChildren();
+ panel.classList.toggle('hidden',!cycles);
+ if(!cycles)return;
+ const accounts=cycles.accounts,patterns=cycles.patterns.rows;
+ panel.innerHTML=`
+  <div class="top"><div><small>FORTALEZA · UTC−3</small><h2>Retornos em 24 horas e 7 dias</h2></div>
+  <button id="${id}Csv">Baixar contas CSV</button></div>
+  <p>Simulação de contas separadas com capital inicial de ${fmt(initial,2)} cada. Os retornos medem a variação do patrimônio após custos.</p>
+  <div class="tablewrap"><table><thead><tr><th>Conta</th><th>Saldo final</th><th>Retorno total</th><th>Operações</th><th>Vitórias</th><th>Custos</th><th>Queda máx.</th></tr></thead><tbody id="${id}Accounts"></tbody></table></div>
+  <h3>Distribuição por período</h3>
+  <div class="tablewrap"><table><thead><tr><th>Conta</th><th>Período</th><th>Último¹</th><th>Média</th><th>Mediana</th><th>Melhor</th><th>Pior</th><th>Positivos</th><th>Negativos</th><th>Blocos</th></tr></thead><tbody id="${id}Windows"></tbody></table></div>
+  <p>Os blocos começam na primeira meia-noite de Fortaleza do teste. Os blocos completos de cada duração são consecutivos e não se sobrepõem. Períodos sem variação entram no total. Um traço indica amostra insuficiente.</p>
+  <p>¹ A coluna “Último” termina no fim da série e pode se sobrepor aos blocos de 24 horas ou 7 dias. Não some esses retornos.</p>
+  <div class="top"><h3>Os padrões do treino se repetiram?</h3><button id="${id}PatternsCsv">Baixar padrões CSV</button></div>
+  <div class="top"><select aria-label="Filtrar tipo de padrão" id="${id}Kind"></select><span class="muted" id="${id}Count"></span></div>
+  <div class="tablewrap"><table><thead><tr><th>Padrão</th><th>Dia</th><th>Hora</th><th>N treino</th><th>Alta · treino</th><th>Média · treino</th><th>N teste</th><th>Alta · teste</th><th>Média · teste</th><th>Forte</th></tr></thead><tbody id="${id}Rows"></tbody></table></div>
+  <p>O treino seleciona os extremos por dia, hora ou faixa (dia e hora). O teste usa dados posteriores. A indicação “Forte” aplica um critério conservador ao histórico e não garante repetição futura.</p>
+  <p>“Alta” mostra a frequência de alta. “Média” é o retorno bruto médio da moeda. Dia mede 24 h, hora e faixa medem 1 h. Compare o número de observações de treino e teste antes de interpretar cada padrão. Uma amostra pequena pode produzir percentuais extremos.</p>`;
+ if(demo){
+  const warning=document.createElement('p');warning.className='notice';
+  warning.textContent='Demo com dados fictícios. Datas e preços são ilustrativos e não demonstram rentabilidade ou padrões reais de mercado.';
+  panel.prepend(warning);
+ }
+ const add=(tr,value,sign=0)=>{
+  const cell=tr.insertCell();
+  cell.textContent=value;
+  if(sign)cell.className=sign>0?'good':'bad';
+ };
+ const rate=(tr,v)=>add(tr,Number.isFinite(v)?fmt(v*100,3)+'%':'—',v);
+ const rows=[];
+ for(const a of accounts){
+  const tr=el(id+'Accounts').insertRow();
+  add(tr,a.name);add(tr,fmt(a.end,4));rate(tr,a.end/initial-1);
+  for(const x of [a.trades,a.wins,fmt(a.costs,4),pct(a.dd)])add(tr,x);
+  for(const [hours,w] of [[24,a.d],[168,a.w]]){
+   const line=el(id+'Windows').insertRow();
+   add(line,a.name);add(line,hours===24?'24 h':'7 dias');
+   const record={conta:a.name,capital_inicial:initial,saldo_final:a.end,retorno_total:a.end/initial-1,operacoes:a.trades,vitorias:a.wins,custos:a.costs,queda_maxima:a.dd,horas:hours,blocos:w.n};
+   for(const k of ['last','mean','median','best','worst','positive','negative']){
+    const x=w.n||k==='last'?w[k]:null;
+    record[k]=x;
+    if(k==='positive'||k==='negative')add(line,x??'—');else rate(line,x);
+   }
+   add(line,w.n);rows.push(record);
+  }
+ }
+ el(id+'Csv').disabled=!rows.length;
+ el(id+'Csv').onclick=()=>exportRows(rows,'RV-retornos-por-periodo.csv');
+ const volume=cycles.patterns.volume;
+ if(volume?.high&&volume?.low){
+  const part=document.createElement('div');
+  part.innerHTML='<h3>O que aconteceu após volume elevado?</h3><p>Comparamos o volume da hora anterior à média das 24 horas anteriores a ela e medimos o resultado da hora seguinte.</p><div class="tablewrap"><table><thead><tr><th>Volume anterior</th><th>Horas</th><th>Frequência de alta</th><th>Retorno médio</th></tr></thead><tbody></tbody></table></div>';
+  for(const [label,[n,up,mean]] of [['Acima da média',volume.high],['Na média ou abaixo',volume.low]]){
+   const row=part.querySelector('tbody').insertRow();
+   add(row,label);add(row,n);add(row,n?pct(up):'—');rate(row,n?mean:null);
+  }
+  panel.append(part);
+ }
+ const days=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+ const kind=el(id+'Kind');
+ kind.replaceChildren(new Option('Todos os padrões',''),...Array.from(new Set(patterns.map(p=>p.kind)),k=>new Option(k,k)));
+ const update=()=>{
+  const chosen=patterns.filter(p=>!kind.value||p.kind===kind.value);
+  const body=el(id+'Rows');body.replaceChildren();
+  el(id+'Count').textContent=chosen.length+' padrões · '+chosen.filter(p=>p.strong).length+' fortes';
+  for(const p of chosen){
+   const row=body.insertRow();
+   add(row,p.kind);add(row,days[p.day]??'—');add(row,p.hour<0?'—':String(p.hour).padStart(2,'0')+'h');
+   for(const phase of ['train','test']){
+    const n=p[phase+'_n'];add(row,n);
+    add(row,n?pct(p[phase+'_up']):'—');rate(row,n?p[phase+'_mean']:null);
+   }
+   add(row,p.strong?'Sim':'Não');
+  }
+  el(id+'PatternsCsv').disabled=!chosen.length;
+  el(id+'PatternsCsv').onclick=()=>exportRows(chosen.map(p=>({...p,dia:days[p.day]??'',fuso:'UTC−3',
+   train_up:p.train_n?p.train_up:null,train_mean:p.train_n?p.train_mean:null,
+   test_up:p.test_n?p.test_up:null,test_mean:p.test_n?p.test_mean:null})),'RV-padroes.csv');
+ };
+ kind.onchange=update;update();
 }
 function seasonView(id,season,initial,demo=false){
  const panel=el(id);
@@ -387,6 +473,7 @@ async function simulate(fast,six=false){
  finally{controls.forEach(x=>x.disabled=false)}
 }
 function dynamicReport(r){
+ cyclesView('dynamicCycles',r.cycles,r.initial,currentSource==='demo');
  seasonView('dynamicSeason',r.season,r.initial,currentSource==='demo');
  periodStats(r);periodView(r);fastSummary(r);
  inspectReport(r);
@@ -427,7 +514,7 @@ function render(r){
  (dyn?['Dinâmica filtrada','Saída em 4 h','Comprar e manter']:['Seleção walk-forward','Operar sempre','Caixa']).forEach((name,i)=>legend[i].lastChild.textContent=name);
  if(dyn){dynamicReport(r);for(const s of r.results)s.return=s.equity/r.initial-1;}
 
- if(!dyn){diagnostics(r);el('dynamicSeason').classList.add('hidden');}current=r;el('export').disabled=false;const s=r.results[isFast(r)?17:dyn?0:5];
+ if(!dyn){diagnostics(r);el('dynamicCycles').classList.add('hidden');el('dynamicSeason').classList.add('hidden');}current=r;el('export').disabled=false;const s=r.results[isFast(r)?17:dyn?0:5];
  el('equity').previousElementSibling.textContent=isFast(r)?'Saldo · com confirmação':'Capital final · seleção';
  el('equity').textContent=fmt(s.equity,4);el('ret').textContent=pct(s.return);el('ret').className=s.return>0?'good':s.return<0?'bad':'muted';
  el('trades').textContent=s.trades;el('dd').textContent=pct(s.drawdown);
@@ -553,6 +640,7 @@ function renderReplay(data){
  el('opCsv').onclick=()=>exportRows(models.flatMap(m=>m.rows.map(r=>({horizon:m.horizon,...r}))),'RV-'+data.pair+'-oportunidades.csv');
 }
 function dailyView(data){
+ cyclesView('dailyCycles',data.report.cycles,data.report.initial,data.source==='demo');
  seasonView('dailySeason',data.report.season,data.report.initial);
  renderReplay(data);
  lastDaily=data;
@@ -579,7 +667,7 @@ function dailyView(data){
  showHours();
  const reasons=new Map();for(const p of r.predictions)reasons.set(p.action,(reasons.get(p.action)||0)+1);
  el('dModel').textContent='Erro absoluto médio · modelo '+pct(r.mae_model)+' / previsão zero '+pct(r.mae_zero)+' · Brier '+fmt(r.brier,4)+' · '+Array.from(reasons,([s,k])=>s+' '+k).join(' · ');
- const file='RV-0.9.3-'+data.pair+'-'+data.interval+'-'+iso(d[0].date_ms);
+ const file='RV-0.9.4-'+data.pair+'-'+data.interval+'-'+iso(d[0].date_ms);
  el('dCsv').onclick=()=>exportRows(d.map((x,i)=>({utc:iso(x.date_ms),...x,...Object.fromEntries(Object.entries(days24[i]).map(([k,v])=>["swing_"+k,v]))})),file+'-dias.csv');
  el('pCsv').onclick=()=>exportRows(r.predictions.map(x=>({utc:new Date(x.time).toISOString(),...x})),file+'-previsoes.csv');
  el('dJson').onclick=()=>{const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));link.download=file+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)};
